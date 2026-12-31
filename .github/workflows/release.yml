@@ -84,6 +84,9 @@ jobs:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
       - run: pnpm install --frozen-lockfile
+      # CI skips macOS, so this is its only test run. Before cargo: the Tauri build embeds dist.
+      - run: pnpm build
+      - run: cargo test --workspace
       - id: notes
         shell: bash
         run: |
