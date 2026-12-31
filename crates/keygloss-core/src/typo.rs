@@ -15,7 +15,7 @@ use crate::pair::{LanguagePair, has_latin_letter};
 /// An unknown word typed this many times is the user's own and never corrected.
 pub const PERSONAL_THRESHOLD: u32 = 2;
 
-const TWO_CAPS_KEEP: &[&str] = &["iphone", "ipad", "ipod", "imac", "icloud", "itunes", "imessage", "ibooks", "iwork", "ebay"];
+const TWO_CAPS_KEEP: &[&str] = &["iphone", "ipad", "ipod", "imac", "icloud", "itunes", "imessage", "ibooks", "iwork", "ebay", "prs", "pcs", "tvs", "ids"];
 const BRAND_SPELLING: &[(&str, &str)] = &[("ios", "iOS"), ("ipados", "iPadOS"), ("macos", "macOS"), ("watchos", "watchOS"), ("tvos", "tvOS"), ("visionos", "visionOS"), ("iphone", "iPhone"), ("ipad", "iPad"), ("imac", "iMac"), ("icloud", "iCloud"), ("itunes", "iTunes"), ("imessage", "iMessage"), ("ebay", "eBay"), ("esim", "eSIM"), ("iot", "IoT")];
 
 fn count(s: &str) -> usize {
@@ -333,6 +333,9 @@ mod tests {
         assert_eq!(fix_two_leading_caps(&RU_EN, "КОгда", &e).as_deref(), Some("Когда"));
         assert_eq!(fix_two_leading_caps(&RU_EN, "WHen", &e).as_deref(), Some("When"));
         assert_eq!(fix_two_leading_caps(&RU_EN, "IPhone", &e), None);
+        for w in ["PRs", "PCs", "TVs", "IDs"] {
+            assert_eq!(fix_two_leading_caps(&RU_EN, w, &e), None, "{w}");
+        }
         assert_eq!(fix_two_leading_caps(&RU_EN, "ГОСТ", &e), None);
         assert_eq!(fix_two_leading_caps(&RU_EN, "ДА", &e), None);
         assert_eq!(fix_two_leading_caps(&RU_EN, "RGb2", &e), None);

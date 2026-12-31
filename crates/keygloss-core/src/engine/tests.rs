@@ -1392,6 +1392,20 @@ fn two_caps_fix() {
     assert_eq!(h.text(), "WHen ");
 }
 
+#[test]
+fn keeps_prs_and_file_names() {
+    for live in [false, true] {
+        let mut h = H::with(|s| s.live_fix_enabled = live);
+        for w in ["PRs", "PCs", "TVs", "IDs", ".mkv", ".txt", "video.mkv", ".json"] {
+            h.keys(w);
+            h.advance(1000);
+            h.keys(" ");
+            h.advance(100);
+        }
+        assert_eq!(h.text(), "PRs PCs TVs IDs .mkv .txt video.mkv .json ");
+    }
+}
+
 // ---- Learn from undo ----
 
 #[test]

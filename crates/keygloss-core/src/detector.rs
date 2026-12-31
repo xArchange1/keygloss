@@ -28,6 +28,22 @@ pub const INLINE_LIVE_MAX_LEN: usize = 16;
 /// copied by Ctrl+C with no selection).
 pub const CLIPBOARD_SELECTION_MAX_CHARS: usize = 80;
 
+/// File extensions: a Latin token ending in `.` + one of these is a file name (`.mkv`, `notes.txt`),
+/// although `.` is a letter key (ю) in the Alt layout.
+#[rustfmt::skip]
+const FILE_EXTENSIONS: &[&str] = &[
+    "txt", "md", "mdx", "rtf", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv", "tsv", "odt", "ods", "epub", "fb2", "djvu",
+    "mkv", "mp4", "m4v", "avi", "mov", "webm", "wmv", "flv", "mpg", "mpeg", "srt", "ass", "vtt",
+    "mp3", "wav", "flac", "ogg", "m4a", "aac", "opus", "wma", "mid", "m3u", "m3u8",
+    "jpg", "jpeg", "png", "gif", "webp", "svg", "ico", "bmp", "tif", "tiff", "heic", "avif", "psd", "ai", "fig", "raw",
+    "zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst", "iso", "img", "torrent",
+    "exe", "msi", "dll", "sys", "bat", "cmd", "ps1", "sh", "lnk", "reg", "apk", "ipa", "app", "dmg", "pkg", "deb", "rpm", "so", "bin", "jar",
+    "html", "htm", "css", "scss", "less", "js", "mjs", "cjs", "jsx", "ts", "tsx", "vue", "astro", "php", "wasm",
+    "json", "jsonl", "xml", "yml", "yaml", "toml", "ini", "cfg", "conf", "env", "lock", "log", "sql", "db", "sqlite",
+    "c", "h", "cc", "cpp", "hpp", "cs", "py", "ipynb", "rb", "rs", "go", "java", "kt", "swift", "lua",
+    "bak", "tmp", "old", "dat", "ttf", "otf", "woff", "woff2", "gitignore",
+];
+
 /// What to do with a word.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Decision {
@@ -294,6 +310,15 @@ impl<'a> Detector<'a> {
         if alt { hit(&e.alt_prefix_keep) } else { hit(&e.latin_prefix_keep) }
     }
 
+    /// `typed` (lowercase, no trailing punctuation) is a file name or a bare extension, and not a real
+    /// Alt word (`gk.cs` = плюсы). `partial` also accepts an extension still being typed.
+    fn is_file_name(&self, typed: &str, partial: bool) -> bool {
+        let Some((_, ext)) = typed.rsplit_once('.') else { return false };
+        !ext.is_empty()
+            && FILE_EXTENSIONS.iter().any(|e| *e == ext || partial && e.starts_with(ext))
+            && !self.is_valid_alt(&self.keymap.convert(typed, Side::Alt).to_lowercase())
+    }
+
     /// Strict mid-word decision: the typed form must be practically impossible and the swapped
     /// form much better. No dictionary guessing.
     pub fn live_decide(&self, raw: &str) -> Decision {
@@ -301,6 +326,9 @@ impl<'a> Detector<'a> {
         let typed = keymap::core(letter_core).to_lowercase();
         let core = trim_chars(letter_core, char::is_numeric);
         let w = core.to_lowercase();
+        if self.is_file_name(&typed, true) {
+            return Decision::Keep;
+        }
         if typed != w && self.is_exception_or_prefix(&typed, self.pair().has_alt(&typed)) {
             return Decision::Keep;
         }
@@ -382,7 +410,7 @@ impl<'a> Detector<'a> {
         if [&literal, &typed, &whole].iter().any(|k| exc.is_kept(k)) {
             return Decision::Keep;
         }
-        if is_emoticon(raw) {
+        if is_emoticon(raw) || self.is_file_name(&typed, false) {
             return Decision::Keep;
         }
         let had_digits = letter_core.chars().any(char::is_numeric);
@@ -750,6 +778,23 @@ mod tests {
         assert_eq!(decide("xlsx"), KEEP);
         assert_eq!(decide("txt."), KEEP);
         assert_eq!(decide("ече"), LAT); // txt
+    }
+
+    #[test]
+    fn file_names() {
+        let d = det(&NO_EXC);
+        for w in [".mkv", ".txt", ".MKV", ".mkv,", "(.json)", ".mp4", ".html", "video.mkv", "Notes.txt.", "archive.tar.gz", "main.rs"] {
+            assert_eq!(decide(w), KEEP, "{w}");
+            assert_eq!(decide_after(w, "привет"), KEEP, "{w}");
+            // Nor at any key on the way there.
+            for n in 1..=w.len() {
+                assert_eq!(d.live_decide(&w[..n]), KEEP, "{}", &w[..n]);
+            }
+        }
+        // Real words with `ю` before letters that spell an extension.
+        assert_eq!(decide("gk.cs"), ALT); // плюсы
+        assert_eq!(decide("nh.rb"), ALT); // трюки
+        assert_eq!(decide("k.lb"), ALT); // люди
     }
 
     #[test]
