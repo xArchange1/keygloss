@@ -8,6 +8,31 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.1.3",
+    en: [
+      "Calculator: type 22+22= and press Space twice to get the answer. Turn it on in Snippets.",
+      "The tray icon can show the current layout as a flag or letters. Turn it on in General.",
+      "A word you retype after an automatic switch stays as you typed it.",
+      "File names are no longer converted to Russian, and PRs, PCs, TVs and IDs keep their capitals.",
+      "Add an app to the exceptions by choosing its file.",
+      "Clear the words Keygloss has learned in Layout switching.",
+      "Uses about 25 MB of memory in the background on Windows, half as much as before.",
+      "Launch at login no longer opens Settings.",
+      "Windows: a portable version that runs without installing.",
+    ],
+    ru: [
+      "Калькулятор: наберите 22+22= и дважды нажмите пробел, чтобы получить ответ. Включается в разделе «Сниппеты».",
+      "Значок в трее может показывать текущую раскладку флагом или буквами. Включается в разделе «Общие».",
+      "Слово, набранное заново после автоматического переключения, остаётся таким, как вы его набрали.",
+      "Имена файлов больше не переводятся в русскую раскладку, а PRs, PCs, TVs и IDs сохраняют заглавные буквы.",
+      "Программу можно добавить в исключения, выбрав её файл.",
+      "Запомненные слова можно очистить в разделе «Переключение раскладки».",
+      "В фоне на Windows занимает около 25 МБ памяти — вдвое меньше, чем раньше.",
+      "При запуске вместе с системой больше не открываются настройки.",
+      "Windows: портативная версия, которая работает без установки.",
+    ],
+  },
+  {
     version: "0.1.2",
     en: [
       "Check for updates from the tray (menu bar on macOS).",
