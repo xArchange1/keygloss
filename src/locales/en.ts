@@ -155,6 +155,9 @@ const en = {
     pickOn: "Insert a snippet by shortcut",
     pickHint: "Press the shortcut for a list, then a digit 1–9, or click a row. Handy for what you would rather not bind to an abbreviation.",
     pickTip: "a digit inserts · Esc closes",
+    calcTitle: "Calculator",
+    calc: "Calculate after =",
+    calcHint: "Type a sum and =, then press Space twice: 22+22= becomes 22+22= 44. Understands + - * /, brackets and decimals. Undo with the convert shortcut.",
     examplesTitle: "Examples",
     addExample: "Add {{name}}",
     examples: [

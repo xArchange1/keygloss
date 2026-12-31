@@ -28,6 +28,7 @@ pub const REL_AXES: [u16; 6] = [0, 1, 6, 8, 11, 12];
 
 /// `LED_NUML`, `LED_CAPSL`, `LED_SCROLLL`.
 pub const LEDS: std::ops::Range<u16> = 0..3;
+pub const LED_NUML: u16 = 0;
 pub const LED_CAPSL: u16 = 1;
 
 // <linux/uinput.h>, `_IOW('U', nr, size)` and `_IO('U', nr)`.

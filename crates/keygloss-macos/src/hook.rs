@@ -85,7 +85,7 @@ impl TapState {
                 self.down[k as usize] = modifier_down(k, flags);
             }
         }
-        let event = KeyEvent { key, down, repeat, mods: self.mods_except(key), caps_lock, at: Instant::now() };
+        let event = KeyEvent { key, down, repeat, mods: self.mods_except(key), caps_lock, num_lock: true, at: Instant::now() };
         if key != KeyCode::Unidentified {
             self.down[key as usize] = down;
         }

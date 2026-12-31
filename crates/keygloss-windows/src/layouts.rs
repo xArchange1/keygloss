@@ -1,6 +1,6 @@
 //! `Layouts`: foreground layout, switching, enumeration and key tables.
 
-use keygloss_core::platform::{KeyTable, LayoutId, LayoutInfo, Layouts, PlatformError};
+use keygloss_core::platform::{KeyCode, KeyTable, LayoutId, LayoutInfo, Layouts, PlatformError};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::Globalization::{GetLocaleInfoEx, LCIDToLocaleName, LOCALE_SLOCALIZEDLANGUAGENAME};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -103,7 +103,11 @@ impl Layouts for WindowsLayouts {
         let mut state = [0u8; 256];
         let mut buf = [0u16; 8];
         for &(key, scan) in SCAN_KEYS.iter().filter(|e| is_char_key(e.0)) {
-            let vk = unsafe { MapVirtualKeyExW(u32::from(scan), MAPVK_VSC_TO_VK_EX, Some(hkl)) };
+            let vk = match key {
+                // Its scan code maps to Delete, as with Num Lock off.
+                KeyCode::NumpadDecimal => u32::from(VK_DECIMAL.0),
+                _ => unsafe { MapVirtualKeyExW(u32::from(scan), MAPVK_VSC_TO_VK_EX, Some(hkl)) },
+            };
             if vk == 0 {
                 continue;
             }

@@ -14,7 +14,7 @@ use keygloss_core::platform::{
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CAPITAL};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CAPITAL, VK_DIVIDE, VK_NUMPAD0};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::keymap::key_from_hook;
@@ -91,6 +91,8 @@ impl HookState {
             repeat,
             mods: self.mods_except(key),
             caps_lock: self.caps_lock,
+            // With Num Lock off (or Shift held) the digit keys arrive as Home, End, arrows...
+            num_lock: (u32::from(VK_NUMPAD0.0)..=u32::from(VK_DIVIDE.0)).contains(&vk),
             at: Instant::now(),
         };
         if tracked {

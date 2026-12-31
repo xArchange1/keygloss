@@ -20,7 +20,7 @@ pub const KEYS: &[(KeyCode, u16)] = &[
     (Numpad3, 81), (Numpad0, 82), (NumpadDecimal, 83), (IntlBackslash, 86), (F11, 87), (F12, 88),
     (NumpadEnter, 96), (ControlRight, 97), (NumpadDivide, 98), (PrintScreen, 99), (AltRight, 100),
     (Home, 102), (ArrowUp, 103), (PageUp, 104), (ArrowLeft, 105), (ArrowRight, 106), (End, 107),
-    (ArrowDown, 108), (PageDown, 109), (Insert, 110), (Delete, 111), (Pause, 119), (MetaLeft, 125),
+    (ArrowDown, 108), (PageDown, 109), (Insert, 110), (Delete, 111), (NumpadEqual, 117), (Pause, 119), (MetaLeft, 125),
     (MetaRight, 126), (ContextMenu, 127), (F13, 183), (F14, 184), (F15, 185), (F16, 186),
     (F17, 187), (F18, 188), (F19, 189), (F20, 190), (F21, 191), (F22, 192), (F23, 193), (F24, 194),
 ];
@@ -38,9 +38,9 @@ pub fn code_for_key(key: KeyCode) -> Option<u16> {
     KEYS.iter().find(|e| e.0 == key).map(|e| e.1)
 }
 
-/// Keys that type a character (letters, digit row, punctuation).
+/// Keys that type a character (letters, digit row, punctuation) that depends on the layout.
 pub fn is_char_key(key: KeyCode) -> bool {
-    (KeyA..=IntlBackslash).contains(&key)
+    (KeyA..=IntlBackslash).contains(&key) || key == NumpadDecimal
 }
 
 #[cfg(test)]
@@ -61,7 +61,7 @@ mod tests {
             assert_eq!(key_from_code(code), key);
             assert_eq!(code_for_key(key), Some(code));
         }
-        assert_eq!(KEYS.iter().filter(|e| is_char_key(e.0)).count(), (IntlBackslash as usize) - (KeyA as usize) + 1);
+        assert_eq!(KEYS.iter().filter(|e| is_char_key(e.0)).count(), (IntlBackslash as usize) - (KeyA as usize) + 2);
         assert_eq!(key_from_code(0x110), Unidentified); // BTN_LEFT
     }
 }

@@ -20,6 +20,7 @@ pub const KEYS: &[(KeyCode, u16)] = &[
     (ControlLeft, 0x3B), (ShiftRight, 0x3C), (AltRight, 0x3D), (ControlRight, 0x3E),
     (F17, 0x40), (NumpadDecimal, 0x41), (NumpadMultiply, 0x43), (NumpadAdd, 0x45), (NumLock, 0x47),
     (NumpadDivide, 0x4B), (NumpadEnter, 0x4C), (NumpadSubtract, 0x4E), (F18, 0x4F), (F19, 0x50),
+    (NumpadEqual, 0x51),
     (Numpad0, 0x52), (Numpad1, 0x53), (Numpad2, 0x54), (Numpad3, 0x55), (Numpad4, 0x56),
     (Numpad5, 0x57), (Numpad6, 0x58), (Numpad7, 0x59), (F20, 0x5A), (Numpad8, 0x5B), (Numpad9, 0x5C),
     (F5, 0x60), (F6, 0x61), (F7, 0x62), (F3, 0x63), (F8, 0x64), (F9, 0x65), (F11, 0x67), (F13, 0x69),
@@ -40,9 +41,9 @@ pub fn code_for_key(key: KeyCode) -> Option<u16> {
     KEYS.iter().find(|e| e.0 == key).map(|e| e.1)
 }
 
-/// Keys that type a character (letters, digit row, punctuation).
+/// Keys that type a character (letters, digit row, punctuation) that depends on the layout.
 pub fn is_char_key(key: KeyCode) -> bool {
-    (KeyA..=IntlBackslash).contains(&key)
+    (KeyA..=IntlBackslash).contains(&key) || key == NumpadDecimal
 }
 
 #[cfg(test)]
@@ -64,7 +65,7 @@ mod tests {
             assert_eq!(code_for_key(key), Some(code));
         }
         // Every character key is mapped.
-        assert_eq!(KEYS.iter().filter(|e| is_char_key(e.0)).count(), (IntlBackslash as usize) - (KeyA as usize) + 1);
+        assert_eq!(KEYS.iter().filter(|e| is_char_key(e.0)).count(), (IntlBackslash as usize) - (KeyA as usize) + 2);
         assert_eq!(key_from_code(0x3F), Unidentified); // Fn
     }
 }

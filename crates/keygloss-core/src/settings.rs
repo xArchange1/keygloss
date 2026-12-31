@@ -159,6 +159,8 @@ pub struct Settings {
     pub snippet_expand_tab: bool,
     /// Picker entries `[name, text]`, in order.
     pub text_snippets: Vec<(String, String)>,
+    /// Two spaces after a sum and `=` type its answer.
+    pub calculator_enabled: bool,
 
     // Learning state
     pub undo_declined_words: Vec<String>,
@@ -256,6 +258,7 @@ impl Default for Settings {
             snippet_expand_enter: false,
             snippet_expand_tab: true,
             text_snippets: Vec::new(),
+            calculator_enabled: false,
 
             undo_declined_words: Vec::new(),
             undo_strike_count: BTreeMap::new(),

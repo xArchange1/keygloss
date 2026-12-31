@@ -12,6 +12,9 @@ pub const GROUP_MAX_IDLE: Duration = Duration::from_secs(8);
 /// Group conversion refuses more characters than this.
 pub const GROUP_MAX_CHARS: usize = 200;
 
+/// [`WordBuffer::line`] keeps this many characters.
+const LINE_MAX: usize = 200;
+
 /// A finished word and the whitespace typed after it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SessionWord {
@@ -49,6 +52,10 @@ pub struct WordBuffer {
     current_word_gap: Duration,
     /// The same for the last finished word.
     last_word_gap: Duration,
+    /// What was typed since the line began, as it is on screen.
+    line: String,
+    /// Something unknown may stand before `line`.
+    line_cut: bool,
 }
 
 fn len(s: &str) -> usize {
@@ -93,6 +100,39 @@ impl WordBuffer {
         self.last_tail_double_space_gap
     }
 
+    /// The typed line before the caret, and whether something unknown may stand before it.
+    pub fn line(&self) -> (&str, bool) {
+        (&self.line, self.line_cut)
+    }
+
+    /// The caret moved or the text changed in a way we cannot follow.
+    pub fn cut_line(&mut self) {
+        self.line.clear();
+        self.line_cut = true;
+    }
+
+    /// Typing starts in a new place.
+    pub fn start_line(&mut self) {
+        self.line.clear();
+        self.line_cut = false;
+    }
+
+    fn extend_line(&mut self, s: &str) {
+        self.line.push_str(s);
+        if let Some(extra) = len(&self.line).checked_sub(LINE_MAX + 1) {
+            self.line = self.line.chars().skip(extra + 1).collect();
+            self.line_cut = true;
+        }
+    }
+
+    /// `old`, followed by `after` at the end of the line, became `new`.
+    fn replace_in_line(&mut self, old: &str, after: &str, new: &str) {
+        match self.line.strip_suffix(after).and_then(|l| l.strip_suffix(old)) {
+            Some(before) => self.line = format!("{before}{new}{after}"),
+            None => self.cut_line(),
+        }
+    }
+
     fn reset_double_space(&mut self) {
         self.last_tail_first_space_at = None;
         self.last_tail_double_space_gap = None;
@@ -106,12 +146,16 @@ impl WordBuffer {
             self.current_word_gap = self.current_word_gap.max(now.saturating_duration_since(last));
         }
         self.current_word.push_str(s);
+        self.extend_line(s);
         self.last_activity = Some(now);
     }
 
     /// Plain Backspace.
     pub fn backspace(&mut self, now: Instant) {
         self.last_activity = Some(now);
+        if self.line.pop().is_none() {
+            self.line_cut = true;
+        }
         if !self.current_word.is_empty() {
             self.current_word.pop();
             if self.current_word.is_empty() {
@@ -151,13 +195,18 @@ impl WordBuffer {
                 self.reset_double_space();
             }
         } else {
-            self.clear();
+            self.clear_words();
         }
     }
 
     /// A word boundary key: `" "`, `"\t"` or `"\n"`.
     pub fn boundary(&mut self, whitespace: &str, now: Instant) {
         self.last_activity = Some(now);
+        if whitespace == " " {
+            self.extend_line(whitespace);
+        } else {
+            self.start_line();
+        }
         if !self.current_word.is_empty() {
             let word = std::mem::take(&mut self.current_word);
             self.session_words.push(SessionWord { word: word.clone(), tail: whitespace.to_string() });
@@ -190,6 +239,12 @@ impl WordBuffer {
 
     /// Full reset (navigation, click, app switch).
     pub fn clear(&mut self) {
+        self.clear_words();
+        self.cut_line();
+    }
+
+    /// [`WordBuffer::clear`] when the text on screen stays as it is.
+    pub fn clear_words(&mut self) {
         self.current_word.clear();
         self.last_word.clear();
         self.last_tail.clear();
@@ -205,6 +260,8 @@ impl WordBuffer {
         self.last_tail.clear();
         self.reset_double_space();
         self.session_words.clear();
+        self.start_line();
+        self.line.push_str(&self.current_word);
     }
 
     /// Drops only the group history (the screen may no longer match it).
@@ -276,7 +333,8 @@ impl WordBuffer {
         if self.last_word.is_empty() {
             return;
         }
-        self.last_word = converted.to_string();
+        let last = std::mem::replace(&mut self.last_word, converted.to_string());
+        self.replace_in_line(&last, &format!("{}{}", self.last_tail, self.current_word), converted);
         if let Some(last) = self.session_words.last_mut() {
             last.word = converted.to_string();
         }
@@ -287,7 +345,8 @@ impl WordBuffer {
         if self.last_word.is_empty() {
             return;
         }
-        self.last_tail = tail.to_string();
+        let old = std::mem::replace(&mut self.last_tail, tail.to_string());
+        self.replace_in_line(&old, &self.current_word.clone(), tail);
         if let Some(last) = self.session_words.last_mut() {
             last.tail = tail.to_string();
         }
@@ -297,7 +356,8 @@ impl WordBuffer {
     /// A snippet replaced the current word (trigger), then the swallowed boundary was typed.
     /// The group is invalidated too (the screen changed by a different length).
     pub fn commit_snippet(&mut self, expansion: &str, whitespace: &str, now: Instant) {
-        self.current_word = expansion.to_string();
+        let trigger = std::mem::replace(&mut self.current_word, expansion.to_string());
+        self.replace_in_line(&trigger, "", expansion);
         self.boundary(whitespace, now);
         self.invalidate_group_history();
     }
@@ -305,9 +365,11 @@ impl WordBuffer {
     /// After a conversion of [`WordBuffer::word_for_conversion`] (`completed_only == false`).
     pub fn apply_conversion(&mut self, converted: &str) {
         if !self.current_word.is_empty() {
-            self.current_word = converted.to_string();
+            let word = std::mem::replace(&mut self.current_word, converted.to_string());
+            self.replace_in_line(&word, "", converted);
         } else if !self.last_word.is_empty() {
-            self.last_word = converted.to_string();
+            let word = std::mem::replace(&mut self.last_word, converted.to_string());
+            self.replace_in_line(&word, &self.last_tail.clone(), converted);
             if let Some(last) = self.session_words.last_mut() {
                 last.word = converted.to_string();
             }

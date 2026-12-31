@@ -28,7 +28,7 @@ use evdev::{EventType, InputEvent, KeyCode as EvKey, SynchronizationCode};
 use keygloss_core::platform::{HookDecision, InputHandler, InputHook, KeyCode, KeyEvent, Modifiers, PlatformError};
 
 use crate::keymap::key_from_code;
-use crate::vkbd::{self, BUTTONS, LED_CAPSL, LEDS, REL_AXES};
+use crate::vkbd::{self, BUTTONS, LED_CAPSL, LED_NUML, LEDS, REL_AXES};
 
 /// Device rescan (hotplug) and permission retry interval.
 const RESCAN: Duration = Duration::from_secs(2);
@@ -109,7 +109,10 @@ impl HookState {
     fn process(&mut self, code: u16, value: i32, caps_lock: bool) {
         let key = key_from_code(code);
         let (down, repeat) = (value != 0, value == 2);
-        let event = KeyEvent { key, down, repeat, mods: self.mods_except(key), caps_lock, at: Instant::now() };
+        let mods = self.mods_except(key);
+        // Shift turns the number pad's digits back into navigation.
+        let num_lock = self.leds[usize::from(LED_NUML)] == Some(true) && !mods.shift;
+        let event = KeyEvent { key, down, repeat, mods, caps_lock, num_lock, at: Instant::now() };
         if key != KeyCode::Unidentified {
             self.down[key as usize] = down;
         }

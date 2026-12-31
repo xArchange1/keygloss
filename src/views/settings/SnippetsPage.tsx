@@ -74,6 +74,11 @@ export function SnippetsPage() {
           </div>
         )}
       </div>
+
+      <BlockTitle title={t("snip.calcTitle")} />
+      <Card>
+        <SwitchRow title={t("snip.calc")} help={t("snip.calcHint")} checked={s.calculatorEnabled} onChange={(calculatorEnabled) => update({ calculatorEnabled })} />
+      </Card>
     </>
   );
 }

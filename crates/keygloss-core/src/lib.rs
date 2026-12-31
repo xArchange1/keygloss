@@ -14,6 +14,7 @@
 //! - [`switch_learn`]: learning from manual switches.
 //! - [`resonance`]: anti-resonance guard for automatic conversions.
 //! - [`double_space`]: the "double space inserts a period" tail rule.
+//! - [`calc`]: the answer to a typed sum.
 //! - [`snippets`]: snippet trigger matching, expansion and picker mapping.
 //! - [`text_case`]: the case toggle rule.
 //! - [`cue`]: the synthesized conversion sound.
@@ -21,6 +22,7 @@
 
 pub mod apps;
 pub mod buffer;
+pub mod calc;
 pub mod cue;
 pub mod data;
 pub mod detector;
