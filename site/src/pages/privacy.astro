@@ -47,7 +47,7 @@ try{var t=localStorage.getItem('kg-theme');if(t==='dark'||t==='light')document.d
 
 <h2>What it reads</h2>
 <ul>
-<li><strong>Keystrokes.</strong> While it runs, Keygloss receives key presses from all apps through a system keyboard hook. It keeps the current word and recently typed words in memory to correct them or undo a correction. Pausing Keygloss stops automatic corrections, but the hook stays active so hotkeys work. Quit the app to stop it reading keys.</li>
+<li><strong>Keystrokes.</strong> While it runs, Keygloss receives key presses from all apps through a system keyboard hook. It keeps the current word and recently typed words in memory to correct them or undo a correction. In versions after 0.1.2, a word you retype after an automatic correction stays in memory until you quit, so it is not corrected again. Pausing Keygloss stops automatic corrections, but the hook stays active so hotkeys work. Quit the app to stop it reading keys.</li>
 <li><strong>Selected text.</strong> When you use a hotkey that converts text or changes its case, it may read the selection in the active app.</li>
 <li><strong>Clipboard.</strong> It uses the clipboard in two cases, both started by your hotkey. If an app does not expose its selection, Keygloss copies the selection, reads it and puts the previous clipboard content back. If you turn on paste without formatting, it reads the clipboard text, pastes it as plain text and puts the original back. To do this it holds a temporary copy of the clipboard content in memory. It does not monitor the clipboard or save its content to disk.</li>
 <li><strong>Active and running apps.</strong> It reads app names to apply your per-app exceptions and to list apps in settings.</li>

@@ -36,7 +36,7 @@ use crate::data::{self, LangData};
 use crate::detector::{Decision, Detector, GroupPlan, Proposal, ProposalContext, clipboard_selection_refused};
 use crate::double_space;
 use crate::exceptions::Exceptions;
-use crate::keymap::{Keymap, choose_layouts, classify_layout};
+use crate::keymap::{self, Keymap, choose_layouts, classify_layout};
 use crate::pair::{self, LanguagePair, Side, has_latin_letter};
 use crate::platform::{
     AppId, ClipboardSnapshot, HookDecision, KeyCode, KeyEvent, KeyTable, LayoutId, LayoutInfo, Layouts, Modifiers,
@@ -783,6 +783,9 @@ impl Engine {
         if apps::seed_default_apps(&mut self.settings, std::slice::from_ref(&app)) {
             self.mark_settings();
         }
+        if self.app.as_ref() != Some(&app) {
+            self.undo.forget_retype();
+        }
         self.app = Some(app.clone());
         self.refresh_app_cache();
         // Forced layout, once per app switch.
@@ -997,7 +1000,6 @@ impl Engine {
                     if self.caret_jumped_since_clear {
                         self.backspace_since_jump = true;
                     }
-                    self.undo_observe(now);
                 }
             }
             Space | Tab | Enter | NumpadEnter => {
@@ -1051,7 +1053,6 @@ impl Engine {
                 }
                 let word_start = self.buffer.current_word().is_empty();
                 self.buffer.append(&ch.to_string(), now);
-                self.undo_observe(now);
                 let s = &self.settings;
                 if s.live_fix_enabled && s.auto_enabled && !self.is_paused(now) {
                     self.remove_timers(|t| matches!(t, Timer::PauseFix));
@@ -1087,6 +1088,9 @@ impl Engine {
             {
                 return HookDecision::Swallow;
             }
+        }
+        if !self.buffer.current_word().is_empty() {
+            self.keep_if_retyped(now);
         }
         if enter && self.convert_before_return(ev, now) {
             return HookDecision::Swallow;
@@ -1140,10 +1144,36 @@ impl Engine {
         true
     }
 
-    fn undo_observe(&mut self, now: Instant) {
+    /// `word` as the exception lists hold it: lowercase, without outer punctuation.
+    fn bare_word(&self, word: &str) -> String {
+        let core = self.detector().map_or(word, |d| keymap::core(d.letter_core(word)));
+        if core.is_empty() { word } else { core }.to_lowercase()
+    }
+
+    /// An automatic layout conversion: an undo by hotkey or by retyping may follow.
+    fn note_layout_fix(&mut self, word: &str, converted: &str, live: bool, unix: f64) {
+        self.undo.note_conversion(word, converted, unix, &self.exceptions.ignored);
+        let (word, converted) = (self.bare_word(word), self.bare_word(converted));
+        self.undo.note_layout_fix(word, converted, live, unix);
+    }
+
+    /// The current word is finished: if the user retyped what we just converted, leave it alone.
+    fn keep_if_retyped(&mut self, now: Instant) {
+        let word = self.bare_word(self.buffer.current_word());
         let unix = self.unix(now);
-        if let Some(ev) = self.undo.observe(self.buffer.current_word(), unix, &self.exceptions.ignored) {
+        if let Some(ev) = self.undo.finish_word(&word, unix, &self.exceptions.ignored) {
+            self.log(format!("keep retyped len={}", len(&word)));
+            self.exceptions.retyped.insert(word);
             self.on_undo_event(ev);
+        }
+    }
+
+    /// The user converted `text` by hotkey: its words are no longer kept as retyped.
+    fn release_retyped(&mut self, text: &str) {
+        self.undo.forget_retype();
+        for w in text.split_whitespace() {
+            let w = self.bare_word(w);
+            self.exceptions.retyped.remove(&w);
         }
     }
 
@@ -1213,7 +1243,7 @@ impl Engine {
             return false;
         }
         let unix = self.unix(now);
-        if self.undo.should_suppress(&candidate, unix) || self.undo.is_session_protected(&candidate) {
+        if self.undo.is_retyping(&self.bare_word(&candidate), unix) || self.undo.is_session_protected(&candidate) {
             return false;
         }
         if self.output.replace_text(len(&on_screen), &converted).is_err() {
@@ -1225,7 +1255,7 @@ impl Engine {
         self.log_fix("live", n, len(&converted), Some(to));
         self.note_converted(&candidate, &converted);
         self.select_layout(to, now);
-        self.undo.note_conversion(&candidate, &converted, unix, &self.exceptions.ignored);
+        self.note_layout_fix(&candidate, &converted, true, unix);
         self.count_rescued(1);
         self.play_sound();
         true
@@ -1282,7 +1312,7 @@ impl Engine {
             return;
         }
         let unix = self.unix(now);
-        if self.undo.should_suppress(&word, unix) || self.undo.is_session_protected(&word) {
+        if self.undo.is_retyping(&self.bare_word(&word), unix) || self.undo.is_session_protected(&word) {
             return;
         }
         if self.output.replace_text(n, &converted).is_err() {
@@ -1293,7 +1323,7 @@ impl Engine {
         self.buffer.apply_conversion(&converted);
         self.live_fix_last = converted.clone();
         self.select_layout(to, now);
-        self.undo.note_conversion(&word, &converted, unix, &self.exceptions.ignored);
+        self.note_layout_fix(&word, &converted, true, unix);
         self.count_rescued(1);
         self.mute(now, MUTE_DRAIN);
         self.play_sound();
@@ -1376,7 +1406,7 @@ impl Engine {
         }
         if !prop.rescue {
             let unix = self.unix(now);
-            self.undo.note_conversion(&word, &converted, unix, &self.exceptions.ignored);
+            self.note_layout_fix(&word, &converted, false, unix);
         }
         self.count_rescued(1);
         self.select_layout(prop.to, now);
@@ -1494,7 +1524,7 @@ impl Engine {
         self.buffer.boundary("\n", now);
         if !prop.rescue {
             let unix = self.unix(now);
-            self.undo.note_conversion(&word, &prop.text, unix, &self.exceptions.ignored);
+            self.note_layout_fix(&word, &prop.text, false, unix);
         }
         self.select_layout(prop.to, now);
         self.count_rescued(1);
@@ -1581,6 +1611,7 @@ impl Engine {
             return true;
         }
         self.log_fix("selection", len(&text), len(&converted), Some(to));
+        self.release_retyped(&text);
         self.select_layout(to, now);
         self.count_rescued(text.split(' ').filter(|w| !w.is_empty()).count().max(1) as u64);
         self.buffer.clear();
@@ -1642,6 +1673,7 @@ impl Engine {
             return;
         }
         self.log_fix("manual", len(&word), len(&converted), Some(to));
+        self.release_retyped(&word);
         self.buffer.apply_conversion(&converted);
         // The learned lists feed auto-detection, which a manual-only pair does not have.
         if !manual_only {
@@ -2031,7 +2063,8 @@ impl Engine {
             self.clear_typing();
         }
         let s = &self.settings;
-        self.exceptions = Exceptions::from_settings(s);
+        let retyped = std::mem::take(&mut self.exceptions.retyped);
+        self.exceptions = Exceptions { retyped, ..Exceptions::from_settings(s) };
         if old.undo_strike_count != s.undo_strike_count
             || old.undo_strike_time != s.undo_strike_time
             || old.undo_declined_words != s.undo_declined_words
