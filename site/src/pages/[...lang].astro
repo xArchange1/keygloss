@@ -632,7 +632,7 @@ footer{padding:8px 0 28px}
     <div class="notes-body">
       <p data-i18n="priv.p1">keygloss has to read your keystrokes to fix them, so here is exactly where they go: nowhere.</p>
       <p data-i18n="priv.p2">your typing is processed on this computer only. there is no usage data and no telemetry.</p>
-      <p data-i18n="priv.p3">typed text is never logged. <mark>the only text it can keep is the history of recent automatic fixes. it is off by default and stays on this computer.</mark></p>
+      <p data-i18n="priv.p3">typed text is never logged. <mark>it remembers words it does not know, so it won't take them for typos, and, if you turn it on, a history of recent automatic fixes. both stay on this computer.</mark> <a href="/privacy/" style="text-decoration:underline">privacy policy</a></p>
       <p data-i18n="priv.p4">it goes online to check github for a newer release on startup, and when you click a link. nothing else.</p>
       <p><span data-i18n="priv.p5">the startup check can be turned off in settings → general.</span><span class="caret"></span></p>
       <div class="sig"><picture><source srcset="/img/icon.jxl" type="image/jxl"><img src="/img/icon.png" alt="Keygloss app icon" data-i18n-attr="alt:alt.icon"></picture><span><strong>xArchange1,</strong><span data-i18n="priv.role">developer</span></span><span class="hand" aria-hidden="true">keygloss</span></div>
@@ -673,7 +673,7 @@ footer{padding:8px 0 28px}
       <details open><summary data-i18n="q1">what is keygloss?</summary><p data-i18n="a1">a small app for windows, macos and linux that fixes text typed in the wrong keyboard layout. type ghbdtn and you get привет, and the layout switches to match. it works between russian and english, as you type or with a hotkey.</p></details>
       <details><summary data-i18n="q2">does it send what i type anywhere?</summary><p data-i18n="a2">no. typing is processed on this computer only. keygloss collects no usage data and has no telemetry, and typed text is never written to its log.</p></details>
       <details><summary data-i18n="q3">when does it connect to the internet?</summary><p data-i18n="a3">on startup, to check github for a newer release, and when you click a link in the app. the startup check can be turned off in settings → general.</p></details>
-      <details><summary data-i18n="q4">what does it remember?</summary><p data-i18n="a4">only the history of recent automatic fixes, and only if you turn it on. it is stored on this computer and stays there.</p></details>
+      <details><summary data-i18n="q4">what does it remember?</summary><p data-i18n="a4">your settings and snippets, words it does not know or that you corrected by hand, and, if you turn it on, a history of recent automatic fixes. all of it stays on this computer. the <a href="/privacy/">privacy policy</a> has the details.</p></details>
       <details><summary data-i18n="q5">what if it changes a word i meant?</summary><p data-i18n="a5">tap Shift twice to undo the fix. you can also mark a word “never switch” in history, or add an app to the exceptions so keygloss stays out of it.</p></details>
       <details><summary data-i18n="q6">which languages does it work with?</summary><p data-i18n="a6">it converts between the russian and english layouts. the app's own interface is available in english and russian.</p></details>
       <details><summary data-i18n="q7">which systems does it run on?</summary><p data-i18n="a7">windows, macos and linux. the macos build is in beta, and the linux build is experimental and made for kde plasma 6 on wayland. there is no mobile version.</p></details>
@@ -698,6 +698,7 @@ footer{padding:8px 0 28px}
         <li><a href="https://github.com/xArchange1/keygloss"><svg class="ico" aria-hidden="true"><use href="#i-gh"/></svg>github</a></li>
         <li><a href="https://github.com/xArchange1/keygloss/releases" data-i18n="f.rel">releases</a></li>
         <li><a href="https://github.com/xArchange1/keygloss/issues" data-i18n="f.bug">report a bug</a></li>
+        <li><a href="/privacy/" data-i18n="f.priv">privacy policy</a></li>
       </ul>
       <ul>
         <li><a href="https://youtube.com/@xArchangel1"><svg class="ico" aria-hidden="true"><use href="#i-yt"/></svg>youtube</a></li>
@@ -747,21 +748,21 @@ footer{padding:8px 0 28px}
     'priv.h':'всё остаётся на этом компьютере',
     'priv.p1':'чтобы исправлять текст, keygloss должен читать нажатия клавиш. поэтому скажем прямо: они никуда не уходят.',
     'priv.p2':'набранное обрабатывается только на этом компьютере. никаких данных об использовании и никакой телеметрии.',
-    'priv.p3':'набранный текст не пишется в журнал. <mark>единственный текст, который он может хранить, — история последних автоматических исправлений. она выключена по умолчанию и остаётся на этом компьютере.</mark>',
+    'priv.p3':'набранный текст не пишется в журнал. <mark>он запоминает незнакомые слова, чтобы не принимать их за опечатки, и, если вы её включите, историю последних автоматических исправлений. всё это остаётся на этом компьютере.</mark> <a href="/privacy/" style="text-decoration:underline">политика конфиденциальности (на английском)</a>',
     'priv.p4':'в сеть он выходит, чтобы при запуске проверить на github, нет ли новой версии, и когда вы нажимаете на ссылку. больше ни за чем.',
     'priv.p5':'проверку при запуске можно выключить: настройки → общие.','priv.role':'разработчик',
     'inst.h':'установите keygloss',
     'q1':'что такое keygloss?','a1':'небольшая программа для windows, macos и linux, которая исправляет текст, набранный не в той раскладке. набираете ghbdtn и получаете привет, а раскладка переключается следом. работает между русской и английской раскладками, на лету или по сочетанию клавиш.',
     'q2':'он куда-нибудь отправляет то, что я печатаю?','a2':'нет. набранное обрабатывается только на этом компьютере. keygloss не собирает данные об использовании, в нём нет телеметрии, а набранный текст не попадает в журнал.',
     'q3':'когда он выходит в интернет?','a3':'при запуске, чтобы проверить на github, нет ли новой версии, и когда вы нажимаете на ссылку в программе. проверку при запуске можно выключить: настройки → общие.',
-    'q4':'что он запоминает?','a4':'только историю последних автоматических исправлений, и только если вы её включите. она хранится на этом компьютере и там остаётся.',
+    'q4':'что он запоминает?','a4':'настройки и сниппеты, незнакомые слова и слова, которые вы исправили вручную, а также, если вы её включите, историю последних автоматических исправлений. всё это остаётся на этом компьютере. подробности — в <a href="/privacy/">политике конфиденциальности</a> (на английском).',
     'q5':'а если он исправит слово, которое было набрано правильно?','a5':'дважды нажмите Shift, чтобы отменить исправление. ещё слово можно пометить «никогда не переключать» в истории или добавить программу в исключения, и keygloss не будет в неё вмешиваться.',
     'q6':'с какими языками он работает?','a6':'он переводит текст между русской и английской раскладками. интерфейс самой программы доступен на русском и английском.',
     'q7':'на каких системах он работает?','a7':'windows, macos и linux. сборка для macos пока в стадии бета-тестирования, а сборка для linux экспериментальная и рассчитана на kde plasma 6 на wayland. версии для телефонов нет.',
     'q8':'он бесплатный?','a8':'да. keygloss бесплатный, с открытым кодом под лицензией mit. если он экономит вам время, можно <a href="https://boosty.to/xarchange1/donate">поддержать проект</a>.',
     'q9':'как он обновляется?','a9':'из релизов на github. стабильный или бета-канал выбирается в настройках. на linux программа сообщит о новой версии и откроет её страницу.',
     'q10':'где его найти после установки?','a10':'на windows он живёт в области уведомлений у часов, на macos в строке меню, на linux в области уведомлений. при первом запуске он открывает окно приветствия, где его можно попробовать.',
-    'faq.h':'вопросы','f.label':'Ссылки','f.rel':'релизы','f.bug':'сообщить об ошибке','f.sponsor':'поддержать',
+    'faq.h':'вопросы','f.label':'Ссылки','f.rel':'релизы','f.bug':'сообщить об ошибке','f.priv':'политика конфиденциальности','f.sponsor':'поддержать',
     'f.mit':'лицензия MIT'
   };
   var EN={};

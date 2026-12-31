@@ -1,0 +1,94 @@
+---
+// The URL is the winget manifest's PrivacyUrl: keep it stable.
+const url = "https://keygloss.com/privacy/";
+const title = "Keygloss privacy policy";
+const description = "What Keygloss reads, what it keeps on your computer, how to delete it, and when it goes online.";
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<meta name="description" content={description}>
+<link rel="canonical" href={url}>
+<link rel="icon" href="/img/icon.png">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style is:inline>
+:root{--bg:#f3eee7;--ink:#171819;--detail:#3d48b8;--line:color-mix(in srgb,var(--ink) 20%,transparent);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1c1e;--ink:#f3eee7;--detail:#8e9bff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b1c1e;--ink:#f3eee7;--detail:#8e9bff;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Libron",Georgia,serif}
+main{width:min(720px,100% - 48px);margin:0 auto;padding:40px 0 72px}
+h1{font-size:36px;line-height:1.2;margin:24px 0 4px}
+h2{font-size:23px;line-height:1.3;margin:36px 0 8px}
+p,ul{margin:0 0 12px}
+ul{padding-left:22px}
+li{margin-bottom:8px}
+a{color:var(--detail)}
+:focus-visible{outline:2px solid var(--detail);outline-offset:2px}
+code{font:.85em ui-monospace,"Cascadia Mono",Consolas,monospace;overflow-wrap:anywhere}
+.scroll{overflow-x:auto;margin-bottom:16px}
+table{border-collapse:collapse;width:100%;font-size:15.5px;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:8px 14px 8px 0;border-bottom:1px solid var(--line)}
+</style>
+<script is:inline>
+try{var t=localStorage.getItem('kg-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}
+</script>
+</head>
+<body>
+<main>
+<a href="/">keygloss</a>
+<h1>Privacy policy</h1>
+<p>Effective December 31, 2026. Covers the Keygloss desktop app, all versions from 0.1.0. Differences between versions are noted.</p>
+
+<p>Keygloss fixes text typed in the wrong keyboard layout, so it has to read what you type. It does that on your computer. The app has no accounts, ads, analytics or telemetry, and its developer receives none of your text, settings or files unless you send them yourself.</p>
+
+<h2>What it reads</h2>
+<ul>
+<li><strong>Keystrokes.</strong> While it runs, Keygloss receives key presses from all apps through a system keyboard hook. It keeps the current word and recently typed words in memory to correct them or undo a correction. Pausing Keygloss stops automatic corrections, but the hook stays active so hotkeys work. Quit the app to stop it reading keys.</li>
+<li><strong>Selected text.</strong> When you use a hotkey that converts text or changes its case, it may read the selection in the active app.</li>
+<li><strong>Clipboard.</strong> It uses the clipboard in two cases, both started by your hotkey. If an app does not expose its selection, Keygloss copies the selection, reads it and puts the previous clipboard content back. If you turn on paste without formatting, it reads the clipboard text, pastes it as plain text and puts the original back. To do this it holds a temporary copy of the clipboard content in memory. It does not monitor the clipboard or save its content to disk.</li>
+<li><strong>Active and running apps.</strong> It reads app names to apply your per-app exceptions and to list apps in settings.</li>
+<li><strong>Keyboard layouts.</strong> It reads the installed layouts and the current one.</li>
+</ul>
+<p><strong>Password fields.</strong> On Windows and macOS, Keygloss asks the system whether the focused field is a password field, and does not correct or save what you type there. This depends on the app reporting the field correctly. The experimental Linux version cannot detect password fields.</p>
+
+<h2>What it keeps on your computer</h2>
+<div class="scroll"><table>
+<thead><tr><th>Data</th><th>How long</th></tr></thead>
+<tbody>
+<tr><td><strong>Settings</strong> (<code>settings.json</code>): your preferences, snippets and their text, word lists, and per-app exceptions with app names.</td><td>Until you change or delete them.</td></tr>
+<tr><td><strong>Learned words</strong> (also in <code>settings.json</code>): words of four or more letters that are not in the built-in dictionaries, saved as you type with a count of 1 or 2, so they are not mistaken for typos. This happens while automatic correction is on, even if typo fixing is off, but not in apps you set to “off”. These can include names or other private words. Also words whose correction you undid or that you converted by hand, with a count and time, and words you declined to add to a list.</td><td>No automatic expiry. Delete them as described below.</td></tr>
+<tr><td><strong>History</strong> (<code>history.json</code>): automatic layout corrections, with the text before and after and the time.</td><td>The latest 200, or fewer if you turn on “Clear automatically”. Off by default since 0.1.1. In 0.1.0 it is always on.</td></tr>
+<tr><td><strong>Log</strong> (<code>keygloss.log</code>, <code>keygloss.old.log</code>): times, app names, layouts, word lengths, names of changed settings, and errors. Keygloss does not write typed text to it.</td><td>Two files of about 1 MB each. The oldest is replaced.</td></tr>
+<tr><td><strong>Custom sound</strong>: a copy of the audio file, if you choose one.</td><td>Until you replace or delete it.</td></tr>
+</tbody>
+</table></div>
+<p>These files are not encrypted by Keygloss. Other programs running under your account may be able to read them.</p>
+
+<h2>Where the files are and how to delete them</h2>
+<ul>
+<li><strong>Windows, 0.1.0 to 0.1.2:</strong> <code>%APPDATA%\com.keygloss.app</code> and <code>%LOCALAPPDATA%\com.keygloss.app</code></li>
+<li><strong>Windows, later versions:</strong> <code>%APPDATA%\Keygloss</code> and <code>%LOCALAPPDATA%\Keygloss</code>, or a <code>keygloss</code> folder in the XDG directories if you set those variables. The second folder can also contain the app itself.</li>
+<li><strong>macOS:</strong> <code>~/Library/Application Support/com.keygloss.app</code> and <code>~/Library/Logs/com.keygloss.app</code></li>
+<li><strong>Linux:</strong> <code>~/.config/com.keygloss.app</code> and <code>~/.local/share/com.keygloss.app</code></li>
+</ul>
+<p>To clear the history, use “Clear history” on the History page. To delete the learned words, quit Keygloss and delete <code>settings.json</code>, which also resets your settings and snippets, or remove <code>typoPersonalWords</code> and the keys starting with <code>undo</code> and <code>switch</code> from it. To delete everything on Windows, tick “Delete the application data” when you uninstall. A silent uninstall may leave the files, so delete the folders above yourself.</p>
+
+<h2>When it goes online</h2>
+<ul>
+<li><strong>Update checks.</strong> On startup, and when you click “Check for updates”, Keygloss asks GitHub for the latest release. You can turn the startup check off in Settings → General. It is on by default.</li>
+<li><strong>Update downloads.</strong> If you choose to install an update, or turn on automatic installation, it downloads the installer from GitHub.</li>
+</ul>
+<p>These requests contain no typed text, clipboard content, settings, history or identifier made by Keygloss. As with any web request, GitHub receives your IP address and basic request details such as the updater's name. The <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a> applies.</p>
+<p>The app's windows are drawn by the system's web component (Microsoft Edge WebView2 on Windows). The Windows installer downloads WebView2 from Microsoft if it is missing. WebView2 is Microsoft software, covered by the <a href="https://privacy.microsoft.com/privacystatement">Microsoft privacy statement</a>.</p>
+
+<h2>Links and problem reports</h2>
+<p>Links open in your browser. “Report a problem” opens a GitHub form with the app version, system version and the newest log lines already filled in. They are part of the link, so GitHub receives them when the page opens. They become public only if you submit the form. You can remove them before submitting.</p>
+
+<h2>Changes and contact</h2>
+<p>Changes to this policy are published on this page, and <a href="https://github.com/xArchange1/keygloss/commits/main/site/src/pages/privacy.astro">earlier versions are on GitHub</a>. For questions, <a href="https://github.com/xArchange1/keygloss/issues">open an issue</a>. Issues are public, so leave out private information.</p>
+</main>
+</body>
+</html>

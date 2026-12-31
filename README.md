@@ -91,6 +91,8 @@ Keygloss processes your typing only on this computer and collects no usage data 
 - to check GitHub for a newer release on startup, and to download it. Turn this off in Settings → General ("Check for updates on startup").
 - when you click a link, which opens your web browser.
 
+The [privacy policy](https://keygloss.com/privacy/) lists what it reads, what it keeps and how to delete it.
+
 ## Sponsor
 
 If Keygloss saves you some retyping, you can support its development:
