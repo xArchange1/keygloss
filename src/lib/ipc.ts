@@ -355,6 +355,17 @@ export function on<E extends EventName>(
   return Promise.resolve(() => set.delete(handler as (p: unknown) => void));
 }
 
+/** For an effect: tells the backend once the page's `on` subscriptions work, so that it sends the
+ * events that wait for them and shows the window. Returns the cleanup. */
+export function whenListening(subs: Promise<UnlistenFn>[]): () => void {
+  let live = true;
+  Promise.all(subs).then(() => { if (live) return invoke<void>("view_ready"); }).catch(console.error);
+  return () => {
+    live = false;
+    subs.forEach((u) => u.then((f) => f()));
+  };
+}
+
 // Dev only: `__kgEmit("toast", {...})` in the browser console fakes a backend event.
 if (!inTauri && import.meta.env.DEV) {
   (window as unknown as Record<string, unknown>).__kgEmit = (event: string, payload: unknown) =>

@@ -1,6 +1,7 @@
 //! App state: the engine (if it started) or, without it, the settings in memory.
 
-use std::sync::atomic::{AtomicBool, AtomicIsize};
+use std::collections::HashMap;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -15,6 +16,7 @@ use crate::update::Update;
 use tauri_plugin_updater::Update;
 
 use crate::tray;
+use crate::windows::View;
 
 pub struct AppState {
     /// `None` if the engine failed to start: the app still runs (tray, settings).
@@ -28,9 +30,8 @@ pub struct AppState {
     pub picker_return_to: Mutex<isize>,
     /// Last tray model applied.
     pub tray_model: Mutex<Option<tray::Model>>,
-    /// Physical HWNDs of the non-activating windows, set once they exist.
-    pub banner_hwnd: AtomicIsize,
-    pub picker_hwnd: AtomicIsize,
+    /// The on-demand windows that exist, by label.
+    pub views: Mutex<HashMap<&'static str, View>>,
     /// Update found by the last check.
     pub update: Mutex<Option<Update>>,
     /// The app was updated: Settings shows the release notes once (`take_whats_new`).
@@ -62,7 +63,7 @@ pub fn merge(settings: &Settings, patch: Value) -> Result<Settings, String> {
     serde_json::from_value(merged).map_err(|e| e.to_string())
 }
 
-fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
 }
 
