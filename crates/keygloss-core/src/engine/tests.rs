@@ -1362,6 +1362,20 @@ fn typo_fix_and_its_undo() {
 }
 
 #[test]
+fn cleared_learned_words_are_forgotten() {
+    let mut h = H::with(|s| s.live_fix_enabled = false);
+    h.keys("zybrikov ");
+    h.advance(100);
+    assert_eq!(h.settings().typo_personal_words.get("zybrikov"), Some(&1));
+    let mut s = h.settings();
+    s.typo_personal_words.clear();
+    h.engine(|e, now| e.set_settings(s, now));
+    h.keys("hello ");
+    h.advance(100);
+    assert!(h.settings().typo_personal_words.is_empty());
+}
+
+#[test]
 fn typo_learned_before_its_fix_existed_is_fixed() {
     // Counted as the user's own word by an older version that could not fix it.
     let mut h = H::with(|s| {

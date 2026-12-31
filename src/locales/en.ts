@@ -61,6 +61,9 @@ const en = {
     learnSub: "Undo the same switch right away twice and Keygloss offers to add the word to “Never switch”. Say no and it won’t ask about that word again.",
     learnSwitch: "Learn from switch",
     learnSwitchSub: "Switch the same word by hand twice and Keygloss offers to add it to “Always switch”. Say no and it won’t ask about that word again.",
+    learned: "Learned words",
+    learnedSub: "Unknown words you type are remembered so they aren’t taken for typos, along with words you undid, switched by hand or said no to. They stay on this computer. Clearing them keeps your “Never switch” and “Always switch” lists.",
+    learnedClear: "Clear learned words",
     trig: "Triggers",
     trigAfter: "After a word",
     arrows: "Arrow keys cancel the switch",
@@ -215,9 +218,9 @@ const en = {
   priv: {
     title: "Stays on your PC",
     net: "The only network requests Keygloss makes are update checks and downloads from GitHub: no telemetry, no analytics. Turn the startup check off in General and it works fully offline.",
-    keys: "It reads keystrokes only to fix the layout. Typed text is never logged; the log records lengths, not words. Only History, when turned on, keeps recent automatic fixes, in a local file.",
-    passwords: "Password fields are never read or converted.",
-    storage: "Settings, exceptions, snippets and history live in local files on this computer.",
+    keys: "It reads keystrokes only to fix the layout. Typed text is never logged; the log records lengths, not words. Keygloss remembers words it doesn’t know, so it won’t take them for typos: clear them in Layout switching. History, when turned on, keeps recent automatic fixes.",
+    passwords: "On Windows and macOS, text in password fields is not corrected or saved, as long as the app marks the field as one. On Linux, Keygloss can’t detect password fields.",
+    storage: "Settings, exceptions, snippets, learned words and history live in local files on this computer.",
   },
   about: {
     title: "About",
@@ -237,7 +240,7 @@ const en = {
     requestFeature: "Suggest a feature",
     openSettingsFolder: "Open the settings folder",
     openLogs: "Open the log folder",
-    feedbackHint: "Opens a GitHub form in your browser with the app version, the system version and the latest log lines filled in. Nothing is sent until you submit it. The log has no typed text: only lengths, app names and layouts.",
+    feedbackHint: "Opens a GitHub form in your browser with the app version, the system version and the latest log lines filled in. Nothing is public until you submit it. The log has no typed text: only lengths, app names and layouts.",
   },
   updDialog: {
     title: "Keygloss {{version}} is available",
