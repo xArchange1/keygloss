@@ -7,6 +7,12 @@ import { useSettings, useUpdate } from "../../store";
 import { HotkeyPicker } from "../../components/HotkeyPicker";
 import { Button, Card, CheckPill, Hint, PageTitle, Row, SectionTitle, Select, SwitchRow } from "../../components/ui";
 
+/** What Keygloss learned from typing, emptied; the user's own word lists stay. */
+const NO_LEARNED_WORDS = {
+  typoPersonalWords: {}, undoDeclinedWords: [], undoStrikeCount: {}, undoStrikeTime: {},
+  switchDeclinedWords: [], switchStrikeCount: {}, switchStrikeTime: {},
+} satisfies Partial<Settings>;
+
 /** Toggle row for an optional hotkey (null = off) plus its picker row, grayed out while off. */
 export function OptionalHotkey({ title, help, target, field }: {
   title: string; help: string; target: HotkeyTarget; field: "caseChangeHotkey" | "snippetPickHotkey";
@@ -42,6 +48,7 @@ export function SwitchingPage() {
   // German, French and Spanish have no language data: manual conversion only.
   const manual = lang !== "ru";
   const auto = s.autoEnabled && !manual;
+  const learned = (Object.keys(NO_LEARNED_WORDS) as (keyof typeof NO_LEARNED_WORDS)[]).some((k) => Object.keys(s[k]).length > 0);
   const preview = (sound: Sound, volume: number) => ipc.previewSound(sound, volume).catch(console.error);
   // The backend selects and plays a picked file itself.
   const chooseFile = () => ipc.chooseSoundFile().then(() => setBadFile(false), () => setBadFile(true));
@@ -96,6 +103,8 @@ export function SwitchingPage() {
               onChange={(v) => update({ learnOnSwitchEnabled: v })} />
           </>
         )}
+        <Row title={t("switch.learned")} help={t("switch.learnedSub")}
+          control={<Button disabled={!learned} onClick={() => update(NO_LEARNED_WORDS)}>{t("switch.learnedClear")}</Button>} />
       </Card>
 
       {!manual && (
