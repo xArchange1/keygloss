@@ -32,6 +32,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::apps;
 use crate::buffer::{WordBuffer, WordItem};
+use crate::calc;
 use crate::data::{self, LangData};
 use crate::detector::{Decision, Detector, GroupPlan, Proposal, ProposalContext, clipboard_selection_refused};
 use crate::double_space;
@@ -299,7 +300,7 @@ pub(crate) struct Engine {
     dead_key_word: bool,
     /// The last manual-only group conversion: (characters typed, original text, original side),
     /// put back by the next hotkey press if nothing happened in between.
-    group_undo: Option<(usize, String, Side)>,
+    group_undo: Option<(usize, String, Option<Side>)>,
     pending_context_clear: bool,
     context_reset_at: Option<Instant>,
     pending_soft_reset: bool,
@@ -755,6 +756,17 @@ impl Engine {
     /// The character a key types in the layout we believe is active (no AltGr; Caps Lock flips
     /// the case of letters).
     fn char_for(&mut self, ev: &KeyEvent, now: Instant) -> Option<char> {
+        use KeyCode::*;
+        match ev.key {
+            NumpadAdd => return Some('+'),
+            NumpadSubtract => return Some('-'),
+            NumpadMultiply => return Some('*'),
+            NumpadDivide => return Some('/'),
+            NumpadEqual => return Some('='),
+            k if (Numpad0..=NumpadDecimal).contains(&k) && !ev.num_lock => return None,
+            k if (Numpad0..=Numpad9).contains(&k) => return Some(char::from(b'0' + (k as u8 - Numpad0 as u8))),
+            _ => {}
+        }
         let id = self.current_layout(now)?;
         let mut c = *self.tables.get(&id)?.get(&(ev.key, ev.mods.shift))?;
         if ev.caps_lock && c.is_alphabetic() {
@@ -959,11 +971,17 @@ impl Engine {
     }
 
     fn clear_typing(&mut self) {
+        self.clear_words();
+        self.buffer.cut_line();
+    }
+
+    /// [`Engine::clear_typing`] when the text on screen stays as it is.
+    fn clear_words(&mut self) {
         self.live_fix_last.clear();
         self.word_edited = false;
         self.dead_key_word = false;
         self.group_undo = None;
-        self.buffer.clear();
+        self.buffer.clear_words();
     }
 
     /// `Engine.handleKeyDown`: one non-modifier key-down that is not a hotkey.
@@ -1007,7 +1025,15 @@ impl Engine {
             Space | Tab | Enter | NumpadEnter => {
                 if shortcut {
                     // Alt+Tab, Ctrl+Enter, Win+Space: a shortcut, not a word boundary.
-                    self.clear_typing();
+                    match ev.key {
+                        // Win+Space, Ctrl+Space: a layout switch.
+                        Space if !ev.mods.alt => self.clear_words(),
+                        Enter | NumpadEnter => {
+                            self.clear_words();
+                            self.buffer.start_line();
+                        }
+                        _ => self.clear_typing(),
+                    }
                     return HookDecision::Pass;
                 }
                 return self.boundary_key(ev, now);
@@ -1016,6 +1042,7 @@ impl Engine {
                 self.live_fix_last.clear();
                 self.word_edited = false;
                 self.buffer.invalidate_group_history();
+                self.buffer.cut_line();
                 if ev.mods.shift || self.settings.arrows_cancel {
                     self.buffer.clear();
                     self.undo.reset_context();
@@ -1028,10 +1055,15 @@ impl Engine {
             _ => {
                 if shortcut {
                     self.clear_typing();
+                    // A new tab, select all...: typing starts anew. Not after an edit (paste, cut,
+                    // undo, redo) or a copy, nor with Alt, which can type a character.
+                    if !ev.mods.alt && !matches!(ev.key, KeyC | KeyV | KeyX | KeyY | KeyZ) {
+                        self.buffer.start_line();
+                    }
                     return HookDecision::Pass;
                 }
                 let Some(ch) = self.char_for(ev, now) else {
-                    // Numpad keys type something we cannot model: the word on screen changed.
+                    // Num Lock is off: a numpad key moved the caret or deleted.
                     if (Numpad0..=NumpadDivide).contains(&ev.key) {
                         self.clear_typing();
                     } else if (KeyA..=IntlBackslash).contains(&ev.key)
@@ -1091,6 +1123,9 @@ impl Engine {
                 return HookDecision::Swallow;
             }
         }
+        if space && !ev.repeat && snip_allowed && !self.muted(now) && !self.is_paused(now) && self.calculate(now) {
+            return HookDecision::Swallow;
+        }
         if !self.buffer.current_word().is_empty() {
             self.keep_if_retyped(now);
         }
@@ -1124,6 +1159,23 @@ impl Engine {
         true
     }
 
+    /// The second space after a sum and `=`: types the answer instead of the space.
+    fn calculate(&mut self, now: Instant) -> bool {
+        if !self.settings.calculator_enabled {
+            return false;
+        }
+        let (line, cut) = self.buffer.line();
+        let Some(answer) = calc::answer(line, cut, self.current_side() == Some(Side::Alt)) else { return false };
+        if self.output.replace_text(0, &answer).is_err() {
+            return false;
+        }
+        self.buffer.append(&answer, now);
+        self.group_undo = Some((len(&answer), " ".into(), None));
+        self.log_fix("calculate", 0, len(&answer), None);
+        self.play_sound();
+        true
+    }
+
     /// `applyPendingContextClear`: the first key after a click starts a fresh context.
     fn apply_pending_context_clear(&mut self) -> bool {
         if !self.pending_context_clear {
@@ -1139,6 +1191,7 @@ impl Engine {
         self.caret_jumped_since_clear = true;
         self.backspace_since_jump = false;
         self.buffer.clear();
+        self.buffer.start_line();
         self.undo.reset_context();
         self.guard.reset_history();
         self.pending_context_clear = false;
@@ -1726,7 +1779,7 @@ impl Engine {
         self.buffer.clear();
         if self.lang_pair.is_manual_only() {
             let original = group.words.iter().map(|(w, t)| format!("{w}{t}")).collect();
-            self.group_undo = Some((len(&plan.text), original, plan.last_to.other()));
+            self.group_undo = Some((len(&plan.text), original, Some(plan.last_to.other())));
         }
         self.select_layout(plan.last_to, now);
         self.mute(now, MUTE_DRAIN);
@@ -1748,14 +1801,21 @@ impl Engine {
         (converted > 0).then_some(GroupPlan { text, converted, last_to: to })
     }
 
-    /// The hotkey right after a manual-only group conversion puts the phrase back.
+    /// The hotkey right after a manual-only group conversion or a sum puts the typed text back.
     fn undo_manual_group(&mut self, now: Instant) -> bool {
         let Some((typed, original, side)) = self.group_undo.take() else { return false };
         if self.output.replace_text(typed, &original).is_err() {
             return true;
         }
-        self.log_fix("group", typed, len(&original), Some(side));
-        self.select_layout(side, now);
+        self.log_fix("group", typed, len(&original), side);
+        match side {
+            Some(side) => self.select_layout(side, now),
+            // The answer to a sum: back to the space it replaced.
+            None => {
+                (0..typed).for_each(|_| self.buffer.backspace(now));
+                self.buffer.boundary(&original, now);
+            }
+        }
         self.mute(now, MUTE_DRAIN);
         self.play_sound();
         true

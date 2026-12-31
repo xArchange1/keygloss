@@ -236,6 +236,8 @@ impl FakeOs {
                 f.sel = None;
                 f.caret = (f.caret + 1).min(f.text.len());
             }
+            NumpadAdd => f.insert('+'),
+            k if (Numpad0..=Numpad9).contains(&k) => f.insert(char::from(b'0' + (k as u8 - Numpad0 as u8))),
             _ => {
                 let layout = os.layout.clone();
                 if let Some(&c) = os.tables[&layout].get(&(ev.key, ev.mods.shift)) {
@@ -495,7 +497,7 @@ impl H {
 
     fn ev(&mut self, key: KeyCode, down: bool) -> HookDecision {
         let repeat = down && self.held.contains(&key);
-        let event = KeyEvent { key, down, repeat, mods: mods_of(&self.held, key), caps_lock: self.caps, at: self.now() };
+        let event = KeyEvent { key, down, repeat, mods: mods_of(&self.held, key), caps_lock: self.caps, num_lock: true, at: self.now() };
         if key == KeyCode::CapsLock && down && !repeat {
             self.caps = !self.caps;
         }
@@ -1256,6 +1258,119 @@ fn password_flag_is_rechecked_before_a_deferred_conversion() {
     assert_eq!(h.text(), "ghbdtn ");
 }
 
+// ---- Calculator ----
+
+fn calculator() -> H {
+    H::with(|s| s.calculator_enabled = true)
+}
+
+#[test]
+fn two_spaces_after_a_sum_type_the_answer() {
+    let mut h = calculator();
+    h.keys("22+22= ");
+    assert_eq!(h.text(), "22+22= ");
+    h.keys(" ");
+    assert_eq!(h.text(), "22+22= 44");
+    // Typing goes on, and the answer can be a part of the next sum.
+    h.keys("*2=  ");
+    assert_eq!(h.text(), "22+22= 44*2= 88");
+    h.keys("  \n(1.5+2)*2=  ");
+    assert_eq!(h.text(), "22+22= 44*2= 88  \n(1.5+2)*2= 7");
+}
+
+#[test]
+fn an_undone_answer_is_not_calculated_again() {
+    let mut h = calculator();
+    h.keys("22+22=  ");
+    h.manual();
+    h.advance(1000);
+    assert_eq!(h.text(), "22+22=  ");
+    assert_eq!(h.lang(), "en");
+    h.keys(" ");
+    assert_eq!(h.text(), "22+22=   ");
+    h.keys("5+5=  ");
+    assert_eq!(h.text(), "22+22=   5+5= 10");
+}
+
+#[test]
+fn answer_follows_converted_words_and_the_decimal_comma() {
+    let mut h = calculator();
+    h.keys("ghbdtn ");
+    h.advance(1000);
+    assert_eq!(h.text(), "привет ");
+    h.type_with(&ru(), "1,5+2=  ");
+    assert_eq!(h.text(), "привет 1,5+2= 3,5");
+    h.type_with(&ru(), "\n5/2=  ");
+    assert_eq!(h.text(), "привет 1,5+2= 3,5\n5/2= 2,5");
+}
+
+#[test]
+fn number_pad_sum_is_calculated() {
+    use KeyCode::*;
+    let mut h = calculator();
+    for key in [Numpad2, Numpad5, NumpadAdd, Numpad5, Equal, Space, Space] {
+        h.press(key);
+        h.advance(KEY_GAP);
+    }
+    assert_eq!(h.text(), "25+5= 30");
+}
+
+#[test]
+fn no_answer_when_off_paused_or_not_a_sum() {
+    let mut h = H::new();
+    h.keys("22+22=  ");
+    assert_eq!(h.text(), "22+22=  ");
+
+    let mut h = H::with(|s| {
+        s.calculator_enabled = true;
+        s.app_exception_modes.insert("game.exe".into(), AppMode::Off);
+    });
+    h.set_app("game.exe");
+    h.keys("22+22=  ");
+    assert_eq!(h.text(), "22+22=  ");
+
+    let mut h = H::with(|s| {
+        s.calculator_enabled = true;
+        s.paused_until = 1e11;
+    });
+    h.keys("22+22=  ");
+    assert_eq!(h.text(), "22+22=  ");
+
+    let mut h = calculator();
+    h.os.os().password = true;
+    h.click();
+    h.keys("22+22=  ");
+    assert_eq!(h.text(), "22+22=  ");
+
+    let mut h = calculator();
+    h.keys("a=  5=  1/0=  ");
+    assert_eq!(h.text(), "a=  5=  1/0=  ");
+}
+
+#[test]
+fn no_answer_when_the_text_before_the_sum_is_unknown() {
+    let mut h = calculator();
+    h.keys("100+20");
+    h.press(KeyCode::ArrowLeft);
+    h.press(KeyCode::ArrowRight);
+    h.keys("+5+5=  ");
+    assert_eq!(h.text(), "100+20+5+5=  ");
+
+    // Backspace past what was seen: more may be left before it.
+    let mut h = calculator();
+    h.set_text("100+20", false);
+    h.press(KeyCode::Backspace);
+    h.keys("5+5=  ");
+    assert_eq!(h.text(), "100+25+5=  ");
+
+    // A click starts anew, and so does a new line; a layout switch changes nothing.
+    h.set_text("", false);
+    h.click();
+    h.chord(&[KeyCode::ControlLeft], KeyCode::Space);
+    h.keys("5+5=  ");
+    assert_eq!(h.text(), "5+5= 10");
+}
+
 // ---- Snippets ----
 
 #[test]
@@ -1766,7 +1881,7 @@ fn runtime_end_to_end() {
     for c in "ghbdtn ".chars() {
         let (key, _) = key_for(&t, c);
         for down in [true, false] {
-            let ev = KeyEvent { key, down, repeat: false, mods: Modifiers::NONE, caps_lock: false, at: Instant::now() };
+            let ev = KeyEvent { key, down, repeat: false, mods: Modifiers::NONE, caps_lock: false, num_lock: true, at: Instant::now() };
             let d = handler.lock().unwrap().as_mut().unwrap().on_key(&ev);
             if d == HookDecision::Pass && down {
                 os.app_key(&ev);

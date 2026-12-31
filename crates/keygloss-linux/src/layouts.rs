@@ -130,9 +130,10 @@ fn key_table(layout: &str, variant: &str) -> KeyTable {
         return table;
     };
     let shift = 1 << keymap.mod_get_index(xkb::MOD_NAME_SHIFT);
+    let num = 1 << keymap.mod_get_index(xkb::MOD_NAME_NUM);
     let mut state = xkb::State::new(&keymap);
     for shifted in [false, true] {
-        state.update_mask(if shifted { shift } else { 0 }, 0, 0, 0, 0, 0);
+        state.update_mask(if shifted { shift } else { 0 }, 0, num, 0, 0, 0);
         for &(key, code) in KEYS.iter().filter(|e| is_char_key(e.0)) {
             if let Some(c) = char::from_u32(state.key_get_utf32(xkb::Keycode::new(u32::from(code) + 8)))
                 && c != '\0'
@@ -251,5 +252,7 @@ mod tests {
         assert_eq!(ru.get(&(KeyCode::KeyQ, true)), Some(&'Й'));
         assert_eq!(ru.get(&(KeyCode::Backquote, false)), Some(&'ё'));
         assert_eq!(ru.get(&(KeyCode::Slash, true)), Some(&','));
+        assert_eq!(us.get(&(KeyCode::NumpadDecimal, false)), Some(&'.'));
+        assert_eq!(ru.get(&(KeyCode::NumpadDecimal, false)), Some(&','));
     }
 }

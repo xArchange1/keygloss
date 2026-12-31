@@ -49,7 +49,7 @@ pub const SCAN_KEYS: &[(KeyCode, u16)] = &[
     (IntlBackslash, 0x56), (F11, 0x57), (F12, 0x58),
     (F13, 0x64), (F14, 0x65), (F15, 0x66), (F16, 0x67), (F17, 0x68), (F18, 0x69),
     (F19, 0x6A), (F20, 0x6B), (F21, 0x6C), (F22, 0x6D), (F23, 0x6E), (F24, 0x76),
-    (NumpadEnter, EXT | 0x1C), (NumpadDivide, EXT | 0x35),
+    (NumpadEnter, EXT | 0x1C), (NumpadDivide, EXT | 0x35), (NumpadEqual, 0x59),
     (Home, EXT | 0x47), (ArrowUp, EXT | 0x48), (PageUp, EXT | 0x49), (ArrowLeft, EXT | 0x4B),
     (ArrowRight, EXT | 0x4D), (End, EXT | 0x4F), (ArrowDown, EXT | 0x50), (PageDown, EXT | 0x51),
     (Insert, EXT | 0x52), (Delete, EXT | 0x53), (ContextMenu, EXT | 0x5D),
@@ -81,9 +81,9 @@ pub fn key_for_output(key: KeyCode) -> Option<(Option<VIRTUAL_KEY>, u16)> {
     SCAN_KEYS.iter().find(|e| e.0 == key).map(|e| (None, e.1))
 }
 
-/// Keys that type a character (letters, digit row, punctuation).
+/// Keys that type a character (letters, digit row, punctuation) that depends on the layout.
 pub fn is_char_key(key: KeyCode) -> bool {
-    (KeyA..=IntlBackslash).contains(&key)
+    (KeyA..=IntlBackslash).contains(&key) || key == NumpadDecimal
 }
 
 #[cfg(test)]

@@ -93,6 +93,7 @@ export interface Settings {
   snippetExpandTab: boolean;
   /** [name, text] */
   textSnippets: [string, string][];
+  calculatorEnabled: boolean;
   // Learning state
   undoDeclinedWords: string[];
   undoStrikeCount: Record<string, number>;
@@ -218,7 +219,7 @@ let memSettings: Settings = {
   snippetPickHotkey: null, pauseMinutes: 15, pausedUntil: 0, ignoredWords: ["вк", "тг", "vk"],
   forceSwapWords: [], appExceptionModes: {}, appForcedLayouts: {},
   seededDefaultApps: [], snippetsEnabled: true, snippetsOrdered: [], snippetExpandSpace: false, snippetExpandEnter: false,
-  snippetExpandTab: true, textSnippets: [], undoDeclinedWords: [], undoStrikeCount: {},
+  snippetExpandTab: true, textSnippets: [], calculatorEnabled: false, undoDeclinedWords: [], undoStrikeCount: {},
   undoStrikeTime: {}, switchDeclinedWords: [], switchStrikeCount: {}, switchStrikeTime: {}, typoPersonalWords: {}, lastLayoutCyr: "", lastLayoutLat: "",
   language: "en", appTheme: "system", trayLayout: false, trayLayoutStyle: "flag", didInitialSetup: false, didShowWelcome: false, rescuedCount: 0,
   updateCheckOnStartup: true, autoUpdate: false, updateChannel: "stable",

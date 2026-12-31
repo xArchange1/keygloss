@@ -111,7 +111,7 @@ pub fn is_bare_safe(key: KeyCode) -> bool {
 /// Keys that produce text or edit it.
 fn is_typing_key(key: KeyCode) -> bool {
     (KeyCode::KeyA..=KeyCode::IntlBackslash).contains(&key)
-        || (KeyCode::Numpad0..=KeyCode::NumpadEnter).contains(&key)
+        || (KeyCode::Numpad0..=KeyCode::NumpadEqual).contains(&key)
         || matches!(key, KeyCode::Space | KeyCode::Enter | KeyCode::Tab | KeyCode::Backspace)
 }
 

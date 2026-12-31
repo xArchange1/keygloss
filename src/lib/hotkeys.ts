@@ -41,7 +41,7 @@ const SYMBOLS: Record<string, string> = {
   Escape: "Esc", PageUp: "PgUp", PageDown: "PgDn", CapsLock: "Caps Lock", NumLock: "Num Lock",
   ScrollLock: "Scroll Lock", PrintScreen: "PrtSc", ContextMenu: "Menu", NumpadAdd: "Num +",
   NumpadSubtract: "Num −", NumpadMultiply: "Num *", NumpadDivide: "Num /", NumpadDecimal: "Num .",
-  NumpadEnter: "Num Enter",
+  NumpadEnter: "Num Enter", NumpadEqual: "Num =",
 };
 
 /** Name of a modifier key without its side: "ControlRight" -> "Ctrl". */

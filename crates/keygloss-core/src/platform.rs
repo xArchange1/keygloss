@@ -43,6 +43,7 @@ pub enum KeyCode {
     // Numpad
     Numpad0, Numpad1, Numpad2, Numpad3, Numpad4, Numpad5, Numpad6, Numpad7, Numpad8, Numpad9,
     NumpadDecimal, NumpadAdd, NumpadSubtract, NumpadMultiply, NumpadDivide, NumpadEnter,
+    NumpadEqual,
     /// Any key not listed above (media keys, IME keys, ...). Never a hotkey or a character.
     Unidentified,
 }
@@ -102,6 +103,8 @@ pub struct KeyEvent {
     pub mods: Modifiers,
     /// Caps Lock toggle state when the event arrived.
     pub caps_lock: bool,
+    /// The number pad's digit and decimal keys type (Num Lock) instead of moving the caret.
+    pub num_lock: bool,
     /// When the event arrived on the hook thread.
     pub at: Instant,
 }

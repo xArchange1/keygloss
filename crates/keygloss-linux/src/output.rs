@@ -28,11 +28,11 @@ enum Step {
     Paste(String),
 }
 
-/// The key that types `c` in `table`, preferring no Shift.
+/// The key that types `c` in `table`, preferring no Shift. Not the number pad's: Num Lock may be off.
 fn find(table: &KeyTable, c: char) -> Option<(u16, bool)> {
     let mut best: Option<(KeyCode, bool)> = None;
     for (&(key, shift), &ch) in table {
-        if ch == c && best.is_none_or(|(k, s)| (shift, key) < (s, k)) {
+        if ch == c && key != KeyCode::NumpadDecimal && best.is_none_or(|(k, s)| (shift, key) < (s, k)) {
             best = Some((key, shift));
         }
     }
