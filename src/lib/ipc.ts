@@ -266,6 +266,8 @@ export const stopHotkeyRecording = () => queueRecording("stop_hotkey_recording")
 export const checkHotkey = (target: HotkeyTarget, hotkey: Hotkey) =>
   invoke<HotkeyCheck>("check_hotkey", { target, hotkey });
 export const listApps = () => invoke<AppInfo[]>("list_apps");
+/** Opens a file dialog; the picked app joins the exceptions, switched off. */
+export const chooseApp = () => invoke<void>("choose_app");
 export const getAmbiguousPairs = () => invoke<AmbiguousPair[]>("get_ambiguous_pairs");
 /** Each word as typed in the other layout ("ghbdtn" ↔ "привет"). */
 export const swapLayout = (words: string[]) => invoke<string[]>("swap_layout", { words });

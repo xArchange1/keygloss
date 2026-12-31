@@ -135,13 +135,15 @@ export function ExceptionsPage({ onOpenAmbiguous }: { onOpenAmbiguous: () => voi
           </div>
         ))}
       </Card>
-      <div className="mt-2.5">
+      <div className="mt-2.5 flex gap-2">
         <Select value="" label={t("exc.fromRunning")} className="w-[240px]"
           onChange={(id) => id && setMode(id, "off")}
           options={[
             { value: "", label: available.length ? t("exc.fromRunning") : t("exc.noRunning") },
             ...available.map((a) => ({ value: a.id, label: `${a.name} (${a.id})` })),
           ]} />
+        {/* On Linux a file does not tell the app's id. */}
+        {!ipc.IS_LINUX && <Button onClick={() => ipc.chooseApp().catch(console.error)}>{t("exc.chooseFile")}</Button>}
       </div>
 
       <BlockTitle title={t("amb.title")} sub={t("amb.openSub")} />

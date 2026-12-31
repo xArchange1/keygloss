@@ -6,7 +6,7 @@ use keygloss_core::keymap::Keymap;
 use keygloss_core::pair::{RU_EN, Side};
 use keygloss_core::engine::{EngineEvent, EngineStatus, HotkeyCheck, HotkeyTarget, check_hotkey as core_check_hotkey};
 use keygloss_core::platform::{AppId, AppInfo};
-use keygloss_core::settings::{Hotkey, Settings, Sound};
+use keygloss_core::settings::{AppMode, Hotkey, Settings, Sound};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
@@ -161,6 +161,25 @@ pub async fn list_apps() -> Vec<AppInfo> {
     let mut apps = crate::os::OsForegroundApp.running_apps();
     apps.retain(|a| Some(&a.id) != own.as_ref());
     apps
+}
+
+/// Asks for an app's executable (an `.app` on macOS) and adds the app to the exceptions as off.
+/// An app that is already there keeps its mode.
+#[tauri::command]
+pub async fn choose_app(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    let dialog = rfd::FileDialog::new().add_filter("APP", &["app"]).set_directory("/Applications");
+    #[cfg(not(target_os = "macos"))]
+    let dialog = rfd::FileDialog::new().add_filter("EXE", &["exe"]);
+    let Some(picked) = dialog.set_parent(&window).pick_file() else { return Ok(()) };
+    #[cfg(target_os = "macos")]
+    let id = keygloss_macos::bundle_app_id(&picked).ok_or("no bundle id")?;
+    #[cfg(not(target_os = "macos"))]
+    let id = AppId::from_exe(&picked.file_name().unwrap_or_default().to_string_lossy());
+    let mut modes = app.state::<AppState>().settings().app_exception_modes;
+    modes.entry(id.0).or_insert(AppMode::Off);
+    update_settings(app.clone(), app.state(), json!({ "appExceptionModes": modes }))?;
+    Ok(())
 }
 
 #[tauri::command]

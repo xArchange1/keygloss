@@ -21,7 +21,7 @@ mod layouts;
 mod output;
 pub mod shell;
 
-pub use apps::MacForegroundApp;
+pub use apps::{MacForegroundApp, bundle_app_id};
 pub use ax::MacFocusedText;
 pub use clipboard::MacClipboard;
 pub use hook::MacHook;
