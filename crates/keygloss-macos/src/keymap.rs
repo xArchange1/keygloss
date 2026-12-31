@@ -64,9 +64,6 @@ mod tests {
             assert_eq!(code_for_key(key), Some(code));
         }
         // Every character key is mapped.
-        for &(key, _) in KEYS.iter().filter(|e| is_char_key(e.0)) {
-            assert!(code_for_key(key).is_some());
-        }
         assert_eq!(KEYS.iter().filter(|e| is_char_key(e.0)).count(), (IntlBackslash as usize) - (KeyA as usize) + 1);
         assert_eq!(key_from_code(0x3F), Unidentified); // Fn
     }

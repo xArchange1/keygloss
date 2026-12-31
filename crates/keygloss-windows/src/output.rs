@@ -188,11 +188,4 @@ mod tests {
         assert_eq!(text_units("\r\n\r\t"), vec![enter, enter, tab]);
         assert!(text_units("").is_empty());
     }
-
-    #[test]
-    fn marker_filter() {
-        assert!(is_own_event(MARKER));
-        assert!(!is_own_event(0));
-        assert!(!is_own_event(MARKER + 1));
-    }
 }

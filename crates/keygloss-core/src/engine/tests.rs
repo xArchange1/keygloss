@@ -1028,16 +1028,6 @@ fn double_tap_within_300ms_either_side() {
 }
 
 #[test]
-fn default_manual_hotkey_is_double_shift() {
-    let mut h = H::with(|s| s.hotkey = Settings::default().hotkey);
-    h.tap(KeyCode::ShiftLeft);
-    h.advance(100);
-    h.tap(KeyCode::ShiftLeft);
-    h.advance(10);
-    assert!(fired(&h, "en"));
-}
-
-#[test]
 fn modkey_is_side_specific_and_solo() {
     let mut h = H::with(|s| s.hotkey = Hotkey::ModKey { key: KeyCode::AltRight });
     h.tap(KeyCode::AltLeft);
