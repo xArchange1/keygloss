@@ -218,3 +218,39 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           includeUpdaterJson: false
           args: --config src-tauri/tauri.release.linux.conf.json${{ contains(github.ref_name, '-') && ' --bundles deb' || '' }}
+
+  # Stable releases open a winget-pkgs pull request with this version's manifests: the latest
+  # published ones with the version, date and installer hash replaced. WINGET_TOKEN is a classic
+  # personal access token with the public_repo scope: fine-grained ones cannot open pull requests
+  # on microsoft/winget-pkgs. The branch goes to the fork, xArchange1/winget-pkgs.
+  winget:
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open the winget pull request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          upstream=repos/microsoft/winget-pkgs/contents/manifests/x/xArchange1/keygloss
+          fork=repos/xArchange1/winget-pkgs
+          old=$(gh api $upstream --jq '.[].name' | sort -V | tail -n1)
+          sha=$(curl -fsSL "https://github.com/xArchange1/keygloss/releases/download/v$version/Keygloss_${version}_x64-setup.exe" | sha256sum | cut -d' ' -f1)
+          tree=()
+          for file in xArchange1.keygloss{,.installer,.locale.en-US}.yaml; do
+            gh api "$upstream/$old/$file" -H 'Accept: application/vnd.github.raw' |
+              sed -E -e "/^PackageVersion:|Url:/s/${old//./\\.}/$version/g" \
+                -e "s/(InstallerSha256: )[0-9A-Fa-f]+/\1${sha^^}/" \
+                -e "s/^(ReleaseDate: )[0-9-]+/\1$(date -u +%F)/" > "$file"
+            tree+=(-f "tree[][path]=manifests/x/xArchange1/keygloss/$version/$file" -f "tree[][mode]=100644" -f "tree[][type]=blob" -f "tree[][content]=$(<"$file")"$'\n')
+          done
+          title="New version: xArchange1.keygloss version $version"
+          branch=xArchange1.keygloss-$version
+          base=$(gh api $fork/git/ref/heads/master --jq .object.sha)
+          tree_sha=$(gh api $fork/git/trees -f base_tree="$base" "${tree[@]}" --jq .sha)
+          commit=$(gh api $fork/git/commits -f message="$title" -f tree="$tree_sha" -f "parents[]=$base" --jq .sha)
+          gh api $fork/git/refs -f ref="refs/heads/$branch" -f sha="$commit" --silent
+          gh pr create -R microsoft/winget-pkgs --base master --head "xArchange1:$branch" --title "$title" \
+            --body "Updates Keygloss to $version. Installer is the NSIS setup from the v$version GitHub release."
