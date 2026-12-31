@@ -97,6 +97,7 @@ const en = {
     appsSub: "Where not to auto-switch the layout. “Soft” — only obvious words; single and repeated letters are left alone, so hotkeys stay intact. The layout next to it is switched on when you enter the app: EN helps where hotkeys only work in Latin.",
     appsEmpty: "Empty so far. Add an app below.",
     fromRunning: "From running…",
+    chooseFile: "Choose file…",
     noRunning: "No other apps are running",
     off: "Off",
     soft: "Soft",

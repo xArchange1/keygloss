@@ -257,6 +257,7 @@ pub fn run() {
             ipc::stop_hotkey_recording,
             ipc::check_hotkey,
             ipc::list_apps,
+            ipc::choose_app,
             ipc::get_ambiguous_pairs,
             ipc::answer_learn_banner,
             ipc::dismiss_learn_banner,
