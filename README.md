@@ -27,6 +27,7 @@ Type `ghbdtn`, get `привет`, and the layout switches to match. RU ↔ EN, 
 
 ## Features
 
+- Light: about 25 MB of memory in the background on Windows.
 - Typo fixes, snippets and per-app exceptions.
 - History of recent automatic fixes, stored only on this computer.
 - Updates from GitHub, stable or beta.
