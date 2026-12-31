@@ -179,6 +179,11 @@ const ru: Resources = {
     themeLight: "Светлое",
     themeDark: "Тёмное",
     language: "Язык интерфейса",
+    trayLayout: "Показывать текущую раскладку в трее",
+    trayLayoutMac: "Показывать текущую раскладку в строке меню",
+    trayStyle: "Вид значка",
+    trayFlag: "Флаг",
+    trayLetters: "Буквы",
     login: "Запускать при входе в систему",
   },
   upd: {

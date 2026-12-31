@@ -67,6 +67,14 @@ pub enum UiLanguage {
     En,
 }
 
+/// How the tray icon shows the current layout (`trayLayoutStyle`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TrayLayoutStyle {
+    Flag,
+    Letters,
+}
+
 /// Which GitHub releases the updater offers (`updateChannel`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -171,6 +179,9 @@ pub struct Settings {
     // General
     pub language: UiLanguage,
     pub app_theme: Theme,
+    /// The tray icon shows the current layout, drawn as `tray_layout_style`.
+    pub tray_layout: bool,
+    pub tray_layout_style: TrayLayoutStyle,
 
     // Updates
     pub update_check_on_startup: bool,
@@ -259,6 +270,8 @@ impl Default for Settings {
 
             language: UiLanguage::En,
             app_theme: Theme::System,
+            tray_layout: false,
+            tray_layout_style: TrayLayoutStyle::Flag,
 
             update_check_on_startup: true,
             auto_update: false,

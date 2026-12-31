@@ -2,13 +2,14 @@
 //! rebuilt whenever its model changes.
 
 use keygloss_core::engine::EngineStatus;
-use keygloss_core::settings::UiLanguage;
+use keygloss_core::settings::{TrayLayoutStyle, UiLanguage};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::state::AppState;
+use crate::tray_icon::layout_icon;
 
 pub const ID_AUTO: &str = "auto";
 pub const ID_RESUME: &str = "resume";
@@ -79,6 +80,8 @@ pub struct Model {
     pub entries: Vec<Entry>,
     pub tooltip: String,
     pub dimmed: bool,
+    /// The layout the icon shows; `None`: the app icon.
+    pub layout: Option<(String, TrayLayoutStyle)>,
 }
 
 /// `update`: the version found by the last update check.
@@ -122,6 +125,7 @@ pub fn model(status: &EngineStatus, lang: Lang, version: &str, update: Option<&s
         entries,
         tooltip: state.map_or_else(|| "Keygloss".to_string(), |s| format!("Keygloss · {s}")),
         dimmed: status.paused_until.is_some() || !status.auto_enabled,
+        layout: None,
     }
 }
 
@@ -179,20 +183,25 @@ pub fn refresh(app: &AppHandle) {
     let state = app.state::<AppState>();
     let (Some(tray), Some(icon)) = (app.tray_by_id(TRAY_ID), app.default_window_icon()) else { return };
     let status = state.status();
-    let lang = Lang::resolve(state.settings().language);
+    let settings = state.settings();
+    let lang = Lang::resolve(settings.language);
     let update = state.pending_update().map(|u| u.version);
-    let m = model(&status, lang, &app.package_info().version.to_string(), update.as_deref(), hh_mm);
-    {
-        let mut last = state.tray_model.lock().unwrap_or_else(|p| p.into_inner());
-        if last.as_ref() == Some(&m) {
-            return;
-        }
-        *last = Some(m.clone());
+    let m = Model {
+        layout: status.layout.clone().filter(|_| settings.tray_layout).map(|l| (l, settings.tray_layout_style)),
+        ..model(&status, lang, &app.package_info().version.to_string(), update.as_deref(), hh_mm)
+    };
+    let last = state.tray_model.lock().unwrap_or_else(|p| p.into_inner()).replace(m.clone());
+    if last.as_ref() == Some(&m) {
+        return;
     }
-    if let Ok(menu) = build_menu(app, &m.entries) {
+    // Only when it changed: opening the menu can change the layout, and a new menu would close it.
+    if last.is_none_or(|l| l.entries != m.entries)
+        && let Ok(menu) = build_menu(app, &m.entries)
+    {
         let _ = tray.set_menu(Some(menu));
     }
-    let _ = tray.set_icon(Some(if m.dimmed { dimmed(icon) } else { icon.clone() }));
+    let icon = m.layout.as_ref().and_then(|(l, style)| layout_icon(l, *style)).unwrap_or_else(|| icon.clone());
+    let _ = tray.set_icon(Some(if m.dimmed { dimmed(&icon) } else { icon }));
     let _ = tray.set_tooltip(Some(&m.tooltip));
 }
 

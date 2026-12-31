@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as ipc from "../../lib/ipc";
-import type { Theme, UiLanguage, UpdateChannel } from "../../lib/ipc";
+import type { Theme, TrayLayoutStyle, UiLanguage, UpdateChannel } from "../../lib/ipc";
 import { useSettings, useUpdate } from "../../store";
 import { Button, Card, PageTitle, Row, SectionTitle, Segmented, Select, SwitchRow } from "../../components/ui";
 
@@ -62,6 +62,18 @@ export function GeneralPage() {
               { value: "en", label: "English (English)" },
               { value: "ru", label: "Russian (Русский)" },
             ]} />
+        } />
+        <SwitchRow title={t(ipc.IS_MAC ? "gen.trayLayoutMac" : "gen.trayLayout")} checked={s.trayLayout}
+          onChange={(trayLayout) => update({ trayLayout })} />
+        <Row title={t("gen.trayStyle")} disabled={!s.trayLayout} control={
+          <div inert={!s.trayLayout}>
+            <Segmented<TrayLayoutStyle> value={s.trayLayoutStyle} label={t("gen.trayStyle")}
+              onChange={(trayLayoutStyle) => update({ trayLayoutStyle })}
+              options={[
+                { value: "flag", label: t("gen.trayFlag") },
+                { value: "letters", label: t("gen.trayLetters") },
+              ]} />
+          </div>
         } />
         <SwitchRow title={t("gen.login")} checked={login}
           onChange={(v) => ipc.setLaunchAtLogin(v).then(setLogin).catch(console.error)} />

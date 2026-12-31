@@ -532,13 +532,15 @@ impl Engine {
 
     pub(crate) fn status(&self, now: Instant) -> EngineStatus {
         let paused = self.is_paused(now);
+        // Read from the OS: `belief` catches up with the user's own switch only on the next key.
+        let real = if self.within_own_grace(now) { None } else { self.layouts_api.current_layout() };
         EngineStatus {
             running: self.running,
             paused_until: paused.then_some(self.settings.paused_until),
             auto_enabled: self.settings.auto_enabled,
-            layout: self
-                .belief
+            layout: real
                 .as_ref()
+                .or(self.belief.as_ref())
                 .and_then(|id| self.layouts.iter().find(|l| &l.id == id))
                 .map(|l| l.lang.split('-').next().unwrap_or_default().to_lowercase()),
             hook_healthy: self.hook_healthy,

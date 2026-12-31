@@ -1209,6 +1209,17 @@ fn pause_and_auto_off_stop_conversion() {
 }
 
 #[test]
+fn status_follows_a_layout_switch_without_typing() {
+    let h = H::new();
+    h.advance(1000);
+    h.take_events();
+    h.set_layout(RU);
+    h.advance(1000);
+    let events = h.take_events();
+    assert!(events.iter().any(|e| matches!(e, EngineEvent::StatusChanged(s) if s.layout.as_deref() == Some("ru"))));
+}
+
+#[test]
 fn pause_expires_by_itself() {
     let h = H::boundary();
     h.engine(|e, now| e.pause(15, now));

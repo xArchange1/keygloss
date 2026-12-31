@@ -34,6 +34,8 @@ export type AppMode = "off" | "soft";
 export type Theme = "system" | "light" | "dark";
 export type UiLanguage = "ru" | "en";
 export type Sound = "off" | "beep" | "whoosh" | "custom";
+/** How the tray icon shows the current layout. */
+export type TrayLayoutStyle = "flag" | "letters";
 /** "beta" also gets pre-releases. */
 export type UpdateChannel = "stable" | "beta";
 
@@ -105,6 +107,9 @@ export interface Settings {
   // General
   language: UiLanguage;
   appTheme: Theme;
+  /** The tray icon shows the current layout. */
+  trayLayout: boolean;
+  trayLayoutStyle: TrayLayoutStyle;
   // Updates
   updateCheckOnStartup: boolean;
   /** Install what the startup check finds without asking. */
@@ -215,7 +220,7 @@ let memSettings: Settings = {
   seededDefaultApps: [], snippetsEnabled: true, snippetsOrdered: [], snippetExpandSpace: false, snippetExpandEnter: false,
   snippetExpandTab: true, textSnippets: [], undoDeclinedWords: [], undoStrikeCount: {},
   undoStrikeTime: {}, switchDeclinedWords: [], switchStrikeCount: {}, switchStrikeTime: {}, typoPersonalWords: {}, lastLayoutCyr: "", lastLayoutLat: "",
-  language: "en", appTheme: "system", didInitialSetup: false, didShowWelcome: false, rescuedCount: 0,
+  language: "en", appTheme: "system", trayLayout: false, trayLayoutStyle: "flag", didInitialSetup: false, didShowWelcome: false, rescuedCount: 0,
   updateCheckOnStartup: true, autoUpdate: false, updateChannel: "stable",
   showWhatsNew: true, historyEnabled: false, historyKeepDays: 0, lastSeenVersion: "",
 };
