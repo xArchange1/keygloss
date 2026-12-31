@@ -54,7 +54,7 @@ Type `ghbdtn`, get `привет`, and the layout switches to match. RU ↔ EN, 
 | macOS | `brew install --cask xArchange1/tap/keygloss`<br><br>[Sponsor](https://github.com/xArchange1/keygloss#sponsor) to get me an Apple Developer ID.  |
 | Linux | <code>curl -fsSL https://raw.githubusercontent.com/xArchange1/keygloss/main/packaging/linux/install.sh | sh</code> |
 
-The Linux version is in beta. macOS is not supported for now: releases still include a build, but it is barely tested. The winget command doesn't work yet: download the installer from [Releases](https://github.com/xArchange1/keygloss/releases/latest), or the portable `.zip`, which runs without installing and reports new versions instead of installing them.
+The Linux version is in beta. macOS is not supported for now: releases still include a build, but it is barely tested. You can also download the installer from [Releases](https://github.com/xArchange1/keygloss/releases/latest), or the portable `.zip`, which runs without installing and reports new versions instead of installing them.
 
 On macOS, allow Keygloss in System Settings > Privacy & Security > Accessibility on first launch. The app is self-signed: if you downloaded the `.dmg` instead of using Homebrew, macOS blocks its first launch until you click Open Anyway in System Settings > Privacy & Security.
 

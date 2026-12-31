@@ -54,7 +54,7 @@
 | macOS | `brew install --cask xArchange1/tap/keygloss`<br><br>[Поддержите проект](#поддержать-проект), чтобы помочь с покупкой Apple Developer ID. |
 | Linux | <code>curl -fsSL https://raw.githubusercontent.com/xArchange1/keygloss/main/packaging/linux/install.sh | sh</code> |
 
-Версия для Linux пока в стадии бета-тестирования. macOS пока не поддерживается: сборка по-прежнему входит в релизы, но почти не тестируется. Команда winget пока не работает: скачайте установщик из [Releases](https://github.com/xArchange1/keygloss/releases/latest).
+Версия для Linux пока в стадии бета-тестирования. macOS пока не поддерживается: сборка по-прежнему входит в релизы, но почти не тестируется. Установщик также можно скачать из [Releases](https://github.com/xArchange1/keygloss/releases/latest).
 
 ### Linux
 
