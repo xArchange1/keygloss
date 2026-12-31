@@ -11,12 +11,11 @@ mod tray;
 mod update;
 mod windows;
 
-use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Mutex};
 
 use keygloss_core::engine::{self, EngineEvent, EngineHandle, Platform};
 use keygloss_core::settings::Settings;
-use tauri::{AppHandle, DeviceEventFilter, Emitter, Manager, WindowEvent, Wry};
+use tauri::{AppHandle, DeviceEventFilter, Emitter, Manager, RunEvent, WindowEvent, Wry};
 use tauri_plugin_store::Store;
 
 use os::{OsClipboard, OsFocusedText, OsForegroundApp, OsHook, OsLayouts, OsOutput};
@@ -29,8 +28,20 @@ pub(crate) fn on_main(app: &AppHandle, f: impl FnOnce(&AppHandle) + Send + 'stat
 }
 
 fn emit_ui(app: &AppHandle, ev: &EngineEvent) {
-    if let Some((name, payload)) = ipc::ui_event(ev, tray::hh_mm) {
-        let _ = app.emit(name, payload);
+    let Some((name, payload)) = ipc::ui_event(ev, tray::hh_mm) else { return };
+    match ev {
+        // These windows may not exist yet: `windows` creates them and delivers the event.
+        EngineEvent::Toast(_) | EngineEvent::LearnBanner { .. } | EngineEvent::SwitchBanner { .. } => {
+            on_main(app, move |app| windows::show_banner(app, name, payload));
+        }
+        EngineEvent::SnippetPickerOpen { snippets } => {
+            let rows = snippets.len();
+            on_main(app, move |app| windows::show_picker(app, rows, payload));
+        }
+        EngineEvent::SnippetPickerClose => on_main(app, windows::hide_picker),
+        _ => {
+            let _ = app.emit(name, payload);
+        }
     }
 }
 
@@ -53,13 +64,12 @@ fn on_engine_event(app: &AppHandle, store: &Store<Wry>, history: &Store<Wry>, ev
             ));
             on_main(app, tray::refresh);
         }
-        EngineEvent::Toast(_) | EngineEvent::LearnBanner { .. } | EngineEvent::SwitchBanner { .. } => on_main(app, windows::show_banner),
-        EngineEvent::SnippetPickerOpen { snippets } => {
-            let rows = snippets.len();
-            on_main(app, move |app| windows::show_picker(app, rows));
-        }
-        EngineEvent::SnippetPickerClose => on_main(app, windows::hide_picker),
-        EngineEvent::HotkeyCaptured(_) => {}
+        EngineEvent::Toast(_)
+        | EngineEvent::LearnBanner { .. }
+        | EngineEvent::SwitchBanner { .. }
+        | EngineEvent::SnippetPickerOpen { .. }
+        | EngineEvent::SnippetPickerClose
+        | EngineEvent::HotkeyCaptured(_) => {}
         EngineEvent::PlaySound { sound, volume } => sound::play(sound, volume),
         EngineEvent::Log(line) => log::write(&line),
         EngineEvent::Converted { from, to } => {
@@ -111,7 +121,7 @@ pub(crate) fn on_tray_menu(app: &AppHandle, id: &str) {
         tray::ID_SETTINGS => windows::open_settings(app),
         tray::ID_QUIT => quit(app),
         tray::ID_CHECK_UPDATE => update::check_from_tray(app),
-        tray::ID_UPDATE => ipc::open_update(app.clone()),
+        tray::ID_UPDATE => windows::open_update(app),
         tray::ID_AUTO => {
             let on = !state.status().auto_enabled;
             match &state.engine {
@@ -182,17 +192,12 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         history,
         picker_return_to: Mutex::new(0),
         tray_model: Mutex::new(None),
-        banner_hwnd: 0.into(),
-        picker_hwnd: 0.into(),
+        views: Mutex::default(),
         update: Mutex::new(None),
         whats_new: whats_new.into(),
     });
-    // After the state exists: building a window pumps messages, so the page's first
+    // Windows only after the state exists: building one pumps messages, so the page's first
     // commands can run before `setup` returns and would fail without it.
-    let state = app.state::<AppState>();
-    state.banner_hwnd.store(windows::hwnd(&windows::create_banner(app)?), Relaxed);
-    state.picker_hwnd.store(windows::hwnd(&windows::create_picker(app)?), Relaxed);
-    windows::create_settings(app)?;
     tray::create(app)?;
     if first_run {
         windows::open_welcome(app);
@@ -231,7 +236,10 @@ pub fn run() {
         // A second launch opens Settings, unless it comes from launch at login.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if !args.iter().any(|a| a == AUTOSTART_ARG) {
-                windows::open_settings(app);
+                // Not from here: this runs inside a message sent by the other process, where
+                // WebView2 cannot be created.
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move { on_main(&app, windows::open_settings) });
             }
         }))
         .plugin(tauri_plugin_store::Builder::new().build())
@@ -239,12 +247,15 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| setup(app.handle()))
         .on_window_event(|window, event| {
-            // The app lives in the tray: closing Settings only hides it.
-            if let WindowEvent::CloseRequested { api, .. } = event
-                && window.label() == windows::SETTINGS
-            {
-                api.prevent_close();
-                let _ = window.hide();
+            let app = window.app_handle();
+            match event {
+                // Hidden first: losing the focus makes the page save the field being edited.
+                WindowEvent::CloseRequested { api, .. } if window.label() != windows::WELCOME => {
+                    api.prevent_close();
+                    windows::hide(app, window.label());
+                }
+                WindowEvent::Destroyed => windows::on_destroyed(app, window.label()),
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -282,10 +293,17 @@ pub fn run() {
             ipc::open_accessibility_settings,
             ipc::log_error,
             ipc::open_settings,
+            ipc::view_ready,
             ipc::open_welcome,
             ipc::get_history,
             ipc::clear_history,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Keygloss");
+        .build(tauri::generate_context!())
+        .expect("error while running Keygloss")
+        .run(|_, event| {
+            // The app lives in the tray: it keeps running without windows.
+            if let RunEvent::ExitRequested { code: None, api, .. } = event {
+                api.prevent_exit();
+            }
+        });
 }

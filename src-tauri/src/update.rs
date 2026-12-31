@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::json;
 #[cfg(not(target_os = "linux"))]
 use tauri::Url;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 #[cfg(not(target_os = "linux"))]
 use tauri_plugin_updater::{Error, UpdaterExt};
 
@@ -160,20 +160,16 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
 pub fn check_from_tray(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let toast = |key: &str| {
-            let _ = app.emit(ipc::EVENT_TOAST, json!({ "key": key, "params": {} }));
-        };
-        match check(&app).await {
-            Ok(Some(version)) => {
-                let _ = app.emit(ipc::EVENT_UPDATE_BANNER, json!({ "version": version }));
-            }
+        let toast = |key: &str| (ipc::EVENT_TOAST, json!({ "key": key, "params": {} }));
+        let (event, payload) = match check(&app).await {
+            Ok(Some(version)) => (ipc::EVENT_UPDATE_BANNER, json!({ "version": version })),
             Ok(None) => toast("upd.latest"),
             Err(e) => {
                 crate::log::write(&format!("error update check failed: {e}"));
-                toast("upd.failed");
+                toast("upd.failed")
             }
-        }
-        crate::on_main(&app, windows::show_banner);
+        };
+        crate::on_main(&app, move |app| windows::show_banner(app, event, payload));
     });
 }
 
@@ -194,8 +190,9 @@ pub fn on_startup(app: &AppHandle) {
                 }
             }
             Ok(Some(version)) => {
-                let _ = app.emit(ipc::EVENT_UPDATE_BANNER, json!({ "version": version }));
-                crate::on_main(&app, windows::show_banner);
+                crate::on_main(&app, move |app| {
+                    windows::show_banner(app, ipc::EVENT_UPDATE_BANNER, json!({ "version": version }));
+                });
             }
             Ok(None) => {}
             Err(e) => crate::log::write(&format!("error update check failed: {e}")),

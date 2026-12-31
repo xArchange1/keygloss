@@ -42,7 +42,9 @@ export function BannerView() {
   const show = (next: Item) => {
     if (current.current) dismiss(current.current);
     setLeaving(false);
-    setItem({ ...next, id: ++seq.current });
+    // At once: the next message can come before this one is rendered.
+    current.current = { ...next, id: ++seq.current };
+    setItem(current.current);
   };
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export function BannerView() {
       ipc.on("switch-banner", (p) => show({ kind: "switch", from: p.from, to: p.to })),
       ipc.on("update-banner", (p) => show({ kind: "update", version: p.version })),
     ];
-    return () => subs.forEach((u) => u.then((f) => f()));
+    return ipc.whenListening(subs);
   }, []);
 
   const leave = () => {
@@ -65,7 +67,7 @@ export function BannerView() {
       if (current.current?.id !== id) return; // a newer message took its place
       setItem(null);
       setLeaving(false);
-      if (ipc.inTauri) getCurrentWindow().hide().catch(console.error);
+      if (ipc.inTauri) getCurrentWindow().close().catch(console.error);
     }, 180);
   };
 

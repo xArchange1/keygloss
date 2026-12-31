@@ -68,7 +68,7 @@ export function SettingsView() {
   const [update, setUpdate] = useState<ipc.PendingUpdate | null>(null);
   useEffect(() => {
     const sub = ipc.on("show-update", () => ipc.pendingUpdate().then(setUpdate).catch(console.error));
-    return () => void sub.then((u) => u());
+    return ipc.whenListening([sub]);
   }, []);
   // Ctrl+Tab / Ctrl+Shift+Tab step through the categories; plain Tab stays within the page.
   useEffect(() => {

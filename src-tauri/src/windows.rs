@@ -2,12 +2,18 @@
 //! non-focusable (`WS_EX_NOACTIVATE`) and shown with `SetWindowPos(SWP_NOACTIVATE | SWP_SHOWWINDOW)`;
 //! on macOS they are non-activating `NSPanel`s shown with `orderFrontRegardless`.
 //! Everything here runs on the main thread.
+//!
+//! No window exists in the background, so that the web view's processes do not run: each is
+//! created when it is needed, shown once its page has loaded, and destroyed [`LINGER`] after it
+//! was hidden.
 
-use std::sync::atomic::Ordering::Relaxed;
+use std::time::Duration;
 
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use serde_json::Value;
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use crate::state::AppState;
+use crate::ipc;
+use crate::state::{AppState, lock};
 
 pub const SETTINGS: &str = "settings";
 pub const WELCOME: &str = "welcome";
@@ -23,6 +29,87 @@ const PICKER_WIDTH: f64 = 620.0;
 const PICKER_ROW: f64 = 28.0;
 const PICKER_CHROME: f64 = 60.0;
 const PICKER_MAX_ROWS: usize = 12;
+/// How long a hidden window is kept: its page finishes saving, and reopening it is instant.
+const LINGER: Duration = Duration::from_secs(10);
+
+type Job = Box<dyn FnOnce(&AppHandle) + Send>;
+
+/// An on-demand window (all but `welcome`).
+pub enum View {
+    /// What to do once the page listens to its events.
+    Loading(Vec<Job>),
+    Ready,
+}
+
+/// Runs `job` once the window's page is ready, creating the window first if needed.
+fn with_view(
+    app: &AppHandle,
+    label: &'static str,
+    create: fn(&AppHandle) -> tauri::Result<WebviewWindow>,
+    job: impl FnOnce(&AppHandle) + Send + 'static,
+) {
+    let state = app.state::<AppState>();
+    let mut views = lock(&state.views);
+    match views.get_mut(label) {
+        Some(View::Ready) => {
+            drop(views);
+            job(app);
+        }
+        Some(View::Loading(jobs)) => jobs.push(Box::new(job)),
+        None => {
+            views.insert(label, View::Loading(vec![Box::new(job)]));
+            // Building pumps messages, which can come back here.
+            drop(views);
+            if let Err(e) = create(app) {
+                crate::log::write(&format!("error {label} window: {e}"));
+                lock(&state.views).remove(label);
+            }
+        }
+    }
+}
+
+pub fn on_ready(app: &AppHandle, label: &str) {
+    let state = app.state::<AppState>();
+    let jobs = match lock(&state.views).get_mut(label) {
+        Some(view) => std::mem::replace(view, View::Ready),
+        None => return,
+    };
+    if let View::Loading(jobs) = jobs {
+        jobs.into_iter().for_each(|job| job(app));
+    }
+}
+
+/// Hides the window, and destroys it if it is still hidden after [`LINGER`].
+pub fn hide(app: &AppHandle, label: &str) {
+    let Some(w) = app.get_webview_window(label) else { return };
+    let _ = w.hide();
+    // macOS: the floating windows were turned into panels, which are kept.
+    if cfg!(target_os = "macos") && label != SETTINGS {
+        return;
+    }
+    let (app, label) = (app.clone(), label.to_owned());
+    std::thread::spawn(move || {
+        std::thread::sleep(LINGER);
+        crate::on_main(&app, move |app| {
+            let ready = matches!(lock(&app.state::<AppState>().views).get(label.as_str()), Some(View::Ready));
+            if let Some(w) = app.get_webview_window(&label)
+                && ready
+                && !w.is_visible().unwrap_or(true)
+            {
+                let _ = w.destroy();
+            }
+        });
+    });
+}
+
+pub fn on_destroyed(app: &AppHandle, label: &str) {
+    let state = app.state::<AppState>();
+    lock(&state.views).remove(label);
+    // Its page may have been recording a hotkey and can no longer end that.
+    if let Some(e) = state.engine.as_ref().filter(|_| label == SETTINGS) {
+        e.stop_hotkey_recording();
+    }
+}
 
 fn builder<'a>(app: &'a AppHandle, label: &'a str) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
     let b = WebviewWindowBuilder::new(app, label, WebviewUrl::default()).title("Keygloss");
@@ -89,7 +176,7 @@ fn settings_size(height: f64) -> (f64, f64) {
     (side, side.min(height * 0.9))
 }
 
-pub fn create_settings(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+fn create_settings(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let height = app.primary_monitor().ok().flatten().map_or(1080.0, |m| m.size().height as f64 / m.scale_factor());
     let (w, h) = settings_size(height);
     builder(app, SETTINGS).inner_size(w, h).min_inner_size(680.0, 420.0).visible(false).center().build().and_then(lock_down)
@@ -115,23 +202,22 @@ fn create_floating(app: &AppHandle, label: &str, (w, h): (f64, f64)) -> tauri::R
         .and_then(into_panel)
 }
 
-pub fn create_banner(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+fn create_banner(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     create_floating(app, BANNER, BANNER_SIZE)
 }
 
-pub fn create_picker(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+fn create_picker(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     create_floating(app, PICKER, (PICKER_WIDTH, PICKER_CHROME + PICKER_ROW * 9.0))
 }
 
 #[cfg(windows)]
-pub fn hwnd(w: &WebviewWindow) -> isize {
+fn hwnd(w: &WebviewWindow) -> isize {
     w.hwnd().map(|h| h.0 as isize).unwrap_or_default()
 }
 
-/// Windows only: macOS shows the floating windows through their panels.
-#[cfg(not(windows))]
-pub fn hwnd(_: &WebviewWindow) -> isize {
-    0
+#[cfg(windows)]
+fn picker_is_foreground(app: &AppHandle) -> bool {
+    app.get_webview_window(PICKER).is_some_and(|w| hwnd(&w) == crate::os::shell::foreground_window())
 }
 
 fn show_and_focus(w: &WebviewWindow) {
@@ -141,9 +227,19 @@ fn show_and_focus(w: &WebviewWindow) {
 }
 
 pub fn open_settings(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window(SETTINGS) {
-        show_and_focus(&w);
-    }
+    with_view(app, SETTINGS, create_settings, |app| {
+        if let Some(w) = app.get_webview_window(SETTINGS) {
+            show_and_focus(&w);
+        }
+    });
+}
+
+/// Settings on the pending update's notes.
+pub fn open_update(app: &AppHandle) {
+    open_settings(app);
+    with_view(app, SETTINGS, create_settings, |app| {
+        let _ = app.emit_to(SETTINGS, ipc::EVENT_SHOW_UPDATE, ());
+    });
 }
 
 pub fn open_welcome(app: &AppHandle) {
@@ -182,16 +278,16 @@ fn on_primary(app: &AppHandle, w: f64, h: f64, place: impl Fn(f64, f64) -> (f64,
 /// visible (a plain show of an already visible window changes nothing), so the view's own
 /// `hide()` works.
 #[cfg(windows)]
-fn show_floating(app: &AppHandle, label: &str, hwnd: isize, rect: Option<(i32, i32, i32, i32)>) {
+fn show_floating(app: &AppHandle, label: &str, rect: Option<(i32, i32, i32, i32)>) {
     let Some(w) = app.get_webview_window(label) else { return };
     let Some((x, y, width, height)) = rect else { return };
-    crate::os::shell::show_no_activate(hwnd, x, y, width, height);
+    crate::os::shell::show_no_activate(hwnd(&w), x, y, width, height);
     let _ = w.show();
 }
 
 /// Moves the panel to `rect` and brings it to the front without activating Keygloss.
 #[cfg(target_os = "macos")]
-fn show_floating(app: &AppHandle, label: &str, _hwnd: isize, rect: Option<(i32, i32, i32, i32)>) {
+fn show_floating(app: &AppHandle, label: &str, rect: Option<(i32, i32, i32, i32)>) {
     use tauri::{PhysicalPosition, PhysicalSize};
     use tauri_nspanel::ManagerExt;
     let (Some(w), Ok(panel)) = (app.get_webview_window(label), app.get_webview_panel(label)) else { return };
@@ -204,7 +300,7 @@ fn show_floating(app: &AppHandle, label: &str, _hwnd: isize, rect: Option<(i32, 
 /// Moves the window to `rect` and shows it. Under XWayland (`run`) it can be placed, and it
 /// does not take focus (`focusable(false)`).
 #[cfg(target_os = "linux")]
-fn show_floating(app: &AppHandle, label: &str, _hwnd: isize, rect: Option<(i32, i32, i32, i32)>) {
+fn show_floating(app: &AppHandle, label: &str, rect: Option<(i32, i32, i32, i32)>) {
     use tauri::{PhysicalPosition, PhysicalSize};
     let Some(w) = app.get_webview_window(label) else { return };
     let Some((x, y, width, height)) = rect else { return };
@@ -213,31 +309,37 @@ fn show_floating(app: &AppHandle, label: &str, _hwnd: isize, rect: Option<(i32, 
     let _ = w.show();
 }
 
-/// Top-right corner of the primary monitor's work area.
-pub fn show_banner(app: &AppHandle) {
-    let (w, h) = BANNER_SIZE;
-    let rect = on_primary(app, w, h, |aw, _| (aw - w - BANNER_MARGIN, BANNER_MARGIN));
-    show_floating(app, BANNER, app.state::<AppState>().banner_hwnd.load(Relaxed), rect);
+/// Sends the banner's page an event and shows it in the top-right corner of the primary
+/// monitor's work area.
+pub fn show_banner(app: &AppHandle, event: &'static str, payload: Value) {
+    with_view(app, BANNER, create_banner, move |app| {
+        let _ = app.emit_to(BANNER, event, payload);
+        let (w, h) = BANNER_SIZE;
+        let rect = on_primary(app, w, h, |aw, _| (aw - w - BANNER_MARGIN, BANNER_MARGIN));
+        show_floating(app, BANNER, rect);
+    });
 }
 
 /// Sized to `rows` entries, centred horizontally, centred on two thirds of the work area's height.
-pub fn show_picker(app: &AppHandle, rows: usize) {
-    let state = app.state::<AppState>();
+pub fn show_picker(app: &AppHandle, rows: usize, payload: Value) {
     #[cfg(windows)]
-    {
-        let foreground = crate::os::shell::foreground_window();
-        if foreground != state.picker_hwnd.load(Relaxed) {
-            state.set_picker_return_to(foreground);
-        }
+    if !picker_is_foreground(app) {
+        app.state::<AppState>().set_picker_return_to(crate::os::shell::foreground_window());
     }
-    let (w, h) = (PICKER_WIDTH, PICKER_CHROME + PICKER_ROW * rows.clamp(1, PICKER_MAX_ROWS) as f64);
-    let rect = on_primary(app, w, h, |aw, ah| ((aw - w) / 2.0, (ah * 2.0 / 3.0 - h / 2.0).min(ah - h).max(0.0)));
-    show_floating(app, PICKER, state.picker_hwnd.load(Relaxed), rect);
+    with_view(app, PICKER, create_picker, move |app| {
+        let _ = app.emit_to(PICKER, ipc::EVENT_SNIPPET_PICKER_OPEN, payload);
+        let (w, h) = (PICKER_WIDTH, PICKER_CHROME + PICKER_ROW * rows.clamp(1, PICKER_MAX_ROWS) as f64);
+        let rect = on_primary(app, w, h, |aw, ah| ((aw - w) / 2.0, (ah * 2.0 / 3.0 - h / 2.0).min(ah - h).max(0.0)));
+        show_floating(app, PICKER, rect);
+    });
 }
 
 pub fn hide_picker(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window(PICKER) {
-        let _ = w.hide();
+    if lock(&app.state::<AppState>().views).contains_key(PICKER) {
+        with_view(app, PICKER, create_picker, |app| {
+            let _ = app.emit_to(PICKER, ipc::EVENT_SNIPPET_PICKER_CLOSE, ());
+            hide(app, PICKER);
+        });
     }
 }
 
@@ -252,7 +354,7 @@ pub fn release_picker_focus(app: &AppHandle) {
 #[cfg(windows)]
 pub fn release_picker_focus(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let activated = crate::os::shell::foreground_window() == state.picker_hwnd.load(Relaxed);
+    let activated = picker_is_foreground(app);
     hide_picker(app);
     let back = state.picker_return_to();
     if activated && back != 0 {

@@ -28,8 +28,8 @@ export default function App() {
     applyLanguage(settings.language);
   }, [settings?.appTheme, settings?.language]);
 
+  if (!settings) return null;
   if (view === "banner") return <BannerView />;
   if (view === "picker") return <PickerView />;
-  if (!settings) return null;
   return view === "welcome" ? <WelcomeView /> : <SettingsView />;
 }

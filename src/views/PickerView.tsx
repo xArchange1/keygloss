@@ -15,7 +15,7 @@ export function PickerView() {
       ipc.on("snippet-picker-open", (p) => setSnippets(p.snippets)),
       ipc.on("snippet-picker-close", () => setSnippets(null)),
     ];
-    return () => subs.forEach((u) => u.then((f) => f()));
+    return ipc.whenListening(subs);
   }, []);
 
   if (!snippets) return null;

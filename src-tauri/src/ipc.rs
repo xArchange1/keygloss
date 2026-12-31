@@ -9,7 +9,7 @@ use keygloss_core::platform::{AppId, AppInfo};
 use keygloss_core::settings::{Hotkey, Settings, Sound};
 use serde::Serialize;
 use serde_json::{Value, json};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::state::{AppState, idle_status, merge, unix_now};
@@ -289,10 +289,10 @@ pub fn pending_update(state: State<AppState>) -> Option<PendingUpdate> {
 }
 
 /// The update banner's "What's new": Settings shows the pending update's notes.
+/// Async for the same reason as [`open_welcome`].
 #[tauri::command]
-pub fn open_update(app: AppHandle) {
-    windows::open_settings(&app);
-    let _ = app.emit_to(windows::SETTINGS, EVENT_SHOW_UPDATE, ());
+pub async fn open_update(app: AppHandle) {
+    crate::on_main(&app, windows::open_update);
 }
 
 /// True once after an update with "show what's new" on: Settings then shows the release notes.
@@ -354,9 +354,16 @@ pub fn log_error(window: WebviewWindow, message: String) {
     log::write(&format!("error ui[{}] {message}", window.label()));
 }
 
+/// Async for the same reason as [`open_welcome`].
 #[tauri::command]
-pub fn open_settings(app: AppHandle) {
-    windows::open_settings(&app);
+pub async fn open_settings(app: AppHandle) {
+    crate::on_main(&app, windows::open_settings);
+}
+
+/// The page listens to its events: it gets the ones sent while it loaded, and is shown.
+#[tauri::command]
+pub fn view_ready(app: AppHandle, window: WebviewWindow) {
+    windows::on_ready(&app, window.label());
 }
 
 /// Async on purpose: building a window inside a synchronous command deadlocks WebView2.
