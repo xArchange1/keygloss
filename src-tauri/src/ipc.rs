@@ -451,22 +451,14 @@ mod tests {
     #[test]
     fn settings_keys_match_ipc_ts() {
         let v = serde_json::to_value(Settings::default()).unwrap();
-        // The `Settings` interface in src/lib/ipc.ts, field for field.
-        let mut ts = vec![
-            "layoutPair", "autoMinLetters",
-            "autoEnabled", "liveFixEnabled", "inlineLiveFix", "triggerSpace", "triggerEnter", "triggerTab",
-            "enterPreConvert", "arrowsCancel", "developerMode", "dedupeChatter", "groupConvert",
-            "learnOnUndoEnabled", "learnOnSwitchEnabled", "typoFix", "twoCapsFix", "sound", "soundVolume", "soundFile", "hotkey",
-            "caseChangeHotkey", "plainPaste", "plainPasteHotkey", "snippetPickHotkey", "pauseMinutes",
-            "pausedUntil", "ignoredWords", "forceSwapWords", "appExceptionModes",
-            "appForcedLayouts", "seededDefaultApps", "snippetsEnabled", "snippetsOrdered", "snippetExpandSpace", "snippetExpandEnter",
-            "snippetExpandTab", "textSnippets", "undoDeclinedWords", "undoStrikeCount", "undoStrikeTime",
-            "switchDeclinedWords", "switchStrikeCount", "switchStrikeTime",
-            "typoPersonalWords", "lastLayoutCyr", "lastLayoutLat", "language", "appTheme", "didInitialSetup",
-            "didShowWelcome", "rescuedCount", "updateCheckOnStartup", "autoUpdate", "updateChannel", "showWhatsNew",
-            "historyEnabled", "historyKeepDays",
-            "lastSeenVersion",
-        ];
+        let ts = include_str!("../../src/lib/ipc.ts");
+        let body = ts.split_once("export interface Settings {").unwrap().1.split_once("\n}").unwrap().0;
+        let mut ts: Vec<&str> = body
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.starts_with(['/', '*']))
+            .filter_map(|l| Some(l.split_once(':')?.0))
+            .collect();
         ts.sort();
         assert_eq!(keys(&v), ts);
     }

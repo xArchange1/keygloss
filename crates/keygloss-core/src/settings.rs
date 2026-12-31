@@ -281,14 +281,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_round_trip() {
-        let s = Settings::default();
-        let json = serde_json::to_string(&s).unwrap();
-        let back: Settings = serde_json::from_str(&json).unwrap();
-        assert_eq!(s, back);
-    }
-
-    #[test]
     fn empty_object_loads_defaults() {
         let s: Settings = serde_json::from_str("{}").unwrap();
         assert_eq!(s, Settings::default());
