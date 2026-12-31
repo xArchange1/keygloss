@@ -304,7 +304,7 @@ impl<'a> Detector<'a> {
         }
         let hit = |set: &HashSet<String>| set.contains(w) || set.iter().any(|e| e.len() > w.len() && e.starts_with(w));
         let (exc, e) = (self.exceptions, &self.data.extra);
-        if hit(&exc.ignored) || hit(&e.default_keep) {
+        if hit(&exc.ignored) || hit(&exc.retyped) || hit(&e.default_keep) {
             return true;
         }
         if alt { hit(&e.alt_prefix_keep) } else { hit(&e.latin_prefix_keep) }

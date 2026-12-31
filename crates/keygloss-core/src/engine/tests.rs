@@ -1435,6 +1435,119 @@ fn two_undos_raise_the_banner_and_accepting_learns_the_word() {
     assert_eq!(h.text(), "ghbdtn ");
 }
 
+/// Types "ghbdtn " in English, checks that it became "привет ", and empties the field with `erase`.
+fn convert_then_erase(h: &mut H, erase: impl Fn(&mut H)) {
+    h.set_layout(EN);
+    h.keys("ghbdtn ");
+    h.advance(100);
+    assert_eq!(h.text(), "привет ");
+    h.advance(3000);
+    erase(h);
+    assert_eq!(h.text(), "");
+    h.advance(3000);
+}
+
+fn backspace_all(h: &mut H) {
+    while !h.text().is_empty() {
+        h.press(KeyCode::Backspace);
+        h.advance(30);
+    }
+}
+
+#[test]
+fn retyping_a_converted_word_keeps_it() {
+    let erasers: [(&str, fn(&mut H)); 3] = [
+        ("backspace", backspace_all),
+        ("ctrl+backspace", |h| {
+            h.chord(&[KeyCode::ControlLeft], KeyCode::Backspace);
+            h.set_text("", false);
+        }),
+        ("mouse selection", |h| {
+            h.click();
+            h.set_text("", false);
+        }),
+    ];
+    for live in [false, true] {
+        for (name, erase) in erasers {
+            let mut h = H::with(|s| s.live_fix_enabled = live);
+            convert_then_erase(&mut h, erase);
+            h.take_events();
+            h.set_layout(EN);
+            h.keys("ghbdtn, ");
+            h.advance(100);
+            assert_eq!(h.text(), "ghbdtn, ", "live={live} {name}");
+            assert!(h.take_events().contains(&EngineEvent::LearnBanner { word: "ghbdtn".into() }));
+            // Still kept after a click, in another app and after a settings change.
+            h.click();
+            h.set_app("other.exe");
+            h.engine(|e, now| {
+                let s = e.settings().clone();
+                e.set_settings(s, now);
+            });
+            h.set_text("", false);
+            h.keys("ghbdtn ");
+            h.advance(100);
+            assert_eq!(h.text(), "ghbdtn ", "live={live} {name}");
+            assert!(h.settings().ignored_words.iter().all(|w| w != "ghbdtn"), "not saved");
+            // The hotkey lifts it.
+            h.manual();
+            assert_eq!(h.text(), "привет ");
+            h.advance(1000);
+            h.click();
+            h.set_text("", false);
+            h.set_layout(EN);
+            h.keys("ghbdtn ");
+            h.advance(100);
+            assert_eq!(h.text(), "привет ", "live={live} {name}");
+        }
+    }
+}
+
+#[test]
+fn retyping_before_enter_keeps_the_word() {
+    let mut h = H::new();
+    convert_then_erase(&mut h, backspace_all);
+    h.set_layout(EN);
+    h.keys("ghbdtn\n");
+    h.advance(100);
+    assert_eq!(h.text(), "ghbdtn\n");
+}
+
+#[test]
+fn a_converted_word_typed_again_later_is_converted() {
+    let cases: [(&str, fn(&mut H)); 3] = [
+        ("too late", |h| h.advance(30_000)),
+        ("another word first", |h| {
+            h.set_layout(EN);
+            h.keys("hello ");
+            h.advance(100);
+            h.set_text("", false);
+        }),
+        ("another app", |h| h.set_app("other.exe")),
+    ];
+    for (name, between) in cases {
+        let mut h = H::new();
+        convert_then_erase(&mut h, backspace_all);
+        between(&mut h);
+        h.set_layout(EN);
+        h.keys("ghbdtn ");
+        h.advance(100);
+        assert_eq!(h.text(), "привет ", "{name}");
+    }
+}
+
+#[test]
+fn undoing_a_live_fix_by_hotkey_is_not_a_retype() {
+    let mut h = H::new();
+    h.keys("ghbdtn");
+    h.advance(100);
+    h.manual();
+    h.keys(" ");
+    h.advance(100);
+    assert_eq!(h.text(), "ghbdtn ");
+    assert!(!h.take_events().iter().any(|e| matches!(e, EngineEvent::LearnBanner { .. })));
+}
+
 // ---- Plain paste, case toggle ----
 
 #[test]

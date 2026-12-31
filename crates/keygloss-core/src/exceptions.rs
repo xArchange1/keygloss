@@ -14,6 +14,9 @@ pub struct Exceptions {
     /// Always converted into (a word typed in the other layout that maps here is converted;
     /// the word itself typed as is stays).
     pub force_swap: HashSet<String>,
+    /// Retyped after an automatic conversion: treated like `ignored` until the app restarts.
+    /// Never saved.
+    pub retyped: HashSet<String>,
 }
 
 /// Result of [`Exceptions::add_ignored`].
@@ -44,6 +47,7 @@ impl Exceptions {
         Exceptions {
             ignored: set(&s.ignored_words),
             force_swap: set(&s.force_swap_words),
+            retyped: HashSet::new(),
         }
     }
 
@@ -63,9 +67,9 @@ impl Exceptions {
         !word.chars().any(char::is_whitespace)
     }
 
-    /// On the user's "Never switch" list.
+    /// On the user's "Never switch" list, or retyped after a conversion.
     pub fn is_kept(&self, w: &str) -> bool {
-        self.ignored.contains(w)
+        self.ignored.contains(w) || self.retyped.contains(w)
     }
 
     pub fn add_ignored(&mut self, word: &str, data: &LangData) -> AddOutcome {
@@ -112,6 +116,7 @@ impl Exceptions {
         let w = word.to_lowercase();
         if !w.is_empty() {
             self.force_swap.remove(&w);
+            self.retyped.remove(&w);
             self.ignored.insert(w);
         }
     }

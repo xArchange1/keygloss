@@ -58,7 +58,7 @@ const en = {
     groupSub: "One hotkey fixes the whole typed phrase, not just one word.",
     groupAutoOff: "Available when auto-switch is off — otherwise it fixes things on the fly.",
     learn: "Learn from undo",
-    learnSub: "Undo the same switch right away twice and Keygloss offers to add the word to “Never switch”. Say no and it won’t ask about that word again.",
+    learnSub: "Undo the same switch right away twice, or switch the layout back and retype the word, and Keygloss offers to add the word to “Never switch”. Say no and it won’t ask about that word again.",
     learnSwitch: "Learn from switch",
     learnSwitchSub: "Switch the same word by hand twice and Keygloss offers to add it to “Always switch”. Say no and it won’t ask about that word again.",
     learned: "Learned words",

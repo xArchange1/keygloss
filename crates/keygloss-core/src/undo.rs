@@ -1,10 +1,14 @@
 //! Learning from undo (`UndoLearner.swift`).
 //!
-//! After an automatic conversion W→C, the user undoing it within [`UNDO_WINDOW_SECS`] counts as
-//! a strike on W: either by a manual hotkey flip C→W, or by erasing C and retyping W exactly.
-//! A live fix converts a word's start, so the flip may cover the rest of the word typed after it.
-//! Every undo protects W for the current typing context; after [`STRIKE_THRESHOLD`] strikes
-//! (decaying after [`STRIKE_DECAY_SECS`]) the engine asks "Keep W as is?".
+//! After an automatic conversion W→C, a manual hotkey flip C→W within [`UNDO_WINDOW_SECS`] counts
+//! as a strike on W. A live fix converts a word's start, so the flip may cover the rest of the word
+//! typed after it. Every undo protects W for the current typing context; after
+//! [`STRIKE_THRESHOLD`] strikes (decaying after [`STRIKE_DECAY_SECS`]) the engine asks "Keep W as
+//! is?".
+//!
+//! Typing W again within [`RETYPE_WINDOW_SECS`], as the next word after an automatic layout
+//! conversion, is also an undo. The conversion switched the layout, so W can only be typed after
+//! switching it back: the engine keeps W until the app restarts and asks at once.
 //!
 //! Times are Unix seconds (`f64`), passed in; strike times are persisted in [`Settings`].
 
@@ -15,26 +19,28 @@ use crate::settings::Settings;
 
 /// An undo must follow the conversion within this many seconds.
 pub const UNDO_WINDOW_SECS: f64 = 4.0;
+/// A retyped original must be finished within this many seconds of the conversion.
+pub const RETYPE_WINDOW_SECS: f64 = 30.0;
 /// Undos of one word before the "keep as is?" question.
 pub const STRIKE_THRESHOLD: u32 = 2;
 /// A strike older than this resets the count.
 pub const STRIKE_DECAY_SECS: f64 = 7.0 * 24.0 * 3600.0;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Stage {
-    Fresh,
-    Deleting,
-    Retyping,
-    /// The word went on past our output: only a hotkey flip can still undo it.
-    TypedOn,
-}
 
 #[derive(Clone, Debug)]
 struct Candidate {
     original: String,
     converted: String,
     created_at: f64,
-    stage: Stage,
+}
+
+/// The last automatic layout conversion, while the user may still retype its original.
+#[derive(Clone, Debug)]
+struct Retype {
+    original: String,
+    converted: String,
+    /// A mid-word fix: `original` is only the start of the word.
+    live: bool,
+    created_at: f64,
 }
 
 /// A confirmed undo.
@@ -56,6 +62,8 @@ pub struct UndoLearner {
     pending: HashSet<String>,
     session_protected: HashSet<String>,
     candidate: Option<Candidate>,
+    /// Tracked even when learning is off.
+    retype: Option<Retype>,
     /// Our last automatic conversion `(converted, original, at)`, lowercase, tracked even when
     /// learning is off or the word cannot be learned.
     last_auto: Option<(String, String, f64)>,
@@ -142,7 +150,7 @@ impl UndoLearner {
         if !self.enabled || o == c || o.is_empty() || c.is_empty() || learned.contains(&o) || self.declined.contains(&o) {
             return;
         }
-        self.candidate = Some(Candidate { original: o, converted: c, created_at: now, stage: Stage::Fresh });
+        self.candidate = Some(Candidate { original: o, converted: c, created_at: now });
     }
 
     /// `from`→`to` by hotkey reverses our recent automatic conversion (an undo, not a switch).
@@ -168,59 +176,41 @@ impl UndoLearner {
         Some(UndoEvent { original: to, ask })
     }
 
-    /// Call after every printable key and Backspace with the buffer's current word.
-    /// `Some` when the user erased our output and retyped the original exactly.
-    pub fn observe(&mut self, current: &str, now: f64, learned: &HashSet<String>) -> Option<UndoEvent> {
-        if !self.enabled {
-            return None;
-        }
-        let mut cand = self.live_candidate(now)?;
-        let cur = current.to_lowercase();
-        match cand.stage {
-            Stage::Fresh | Stage::Deleting => {
-                if cur.is_empty() {
-                    cand.stage = Stage::Retyping;
-                    self.candidate = Some(cand);
-                } else if cand.converted.starts_with(&cur) && cur.chars().count() < cand.converted.chars().count() {
-                    cand.stage = Stage::Deleting;
-                    self.candidate = Some(cand);
-                } else if cand.stage == Stage::Fresh && cur.starts_with(&cand.converted) {
-                    cand.stage = Stage::TypedOn;
-                    self.candidate = Some(cand);
-                } else {
-                    self.candidate = None;
-                }
-                None
-            }
-            Stage::TypedOn => {
-                if !cur.starts_with(&cand.converted) {
-                    self.candidate = None;
-                }
-                None
-            }
-            Stage::Retyping => {
-                if cur == cand.original {
-                    self.candidate = None;
-                    let ask = self.record_relevant_undo(&cand.original, now, learned);
-                    Some(UndoEvent { original: cand.original, ask })
-                } else {
-                    if !cand.original.starts_with(&cur) {
-                        self.candidate = None;
-                    }
-                    None
-                }
-            }
-        }
+    /// We converted the layout of `original` automatically; `live`: mid-word. This and the two
+    /// functions below take words lowercase and without outer punctuation.
+    pub fn note_layout_fix(&mut self, original: String, converted: String, live: bool, now: f64) {
+        self.retype = Some(Retype { original, converted, live, created_at: now });
     }
 
-    /// The user is retyping the original: hold automatic conversion of `current`.
-    pub fn should_suppress(&mut self, current: &str, now: f64) -> bool {
-        if !self.enabled {
-            return false;
+    /// The user finished `word`. `Some` when it is the retyped original of our last conversion.
+    pub fn finish_word(&mut self, word: &str, now: f64, learned: &HashSet<String>) -> Option<UndoEvent> {
+        // Our own output, finished after a live fix or once more.
+        if word.starts_with(&self.retype.as_ref()?.converted) {
+            return None;
         }
-        let Some(cand) = self.live_candidate(now) else { return false };
-        let cur = current.to_lowercase();
-        cand.stage == Stage::Retyping && !cur.is_empty() && cand.original.starts_with(&cur) && cur != cand.original
+        // Any other word ends the wait.
+        let r = self.retype.take()?;
+        if now - r.created_at > RETYPE_WINDOW_SECS || !(word == r.original || r.live && word.starts_with(&r.original)) {
+            return None;
+        }
+        let ask = self.suggest_learn(word, learned);
+        if ask.is_some() {
+            self.clear_strikes(word);
+        }
+        Some(UndoEvent { original: word.to_string(), ask })
+    }
+
+    /// The user may be retyping the original: hold live fixes of the unfinished `word`.
+    pub fn is_retyping(&self, word: &str, now: f64) -> bool {
+        self.retype.as_ref().is_some_and(|r| {
+            now - r.created_at <= RETYPE_WINDOW_SECS
+                && (r.original.starts_with(word) || r.live && word.starts_with(&r.original))
+        })
+    }
+
+    /// The app changed, or the user converted by hand: a retype no longer means "keep".
+    pub fn forget_retype(&mut self) {
+        self.retype = None;
     }
 
     pub fn is_session_protected(&self, word: &str) -> bool {
@@ -235,7 +225,8 @@ impl UndoLearner {
         }
     }
 
-    /// Typing context changed (click, navigation, app switch).
+    /// Typing context changed (click, navigation). A retype may follow: the user can select the
+    /// converted word with the mouse and type over it.
     pub fn reset_context(&mut self) {
         self.candidate = None;
         self.session_protected.clear();
@@ -277,32 +268,25 @@ mod tests {
         UndoLearner { enabled: true, ..Default::default() }
     }
 
-    /// Converts and undoes by erasing and retyping, starting at `t`.
-    fn retype_undo(u: &mut UndoLearner, t: f64) -> Option<UndoEvent> {
+    /// Converts and undoes by hotkey, starting at `t`.
+    fn flip_undo(u: &mut UndoLearner, t: f64) -> Option<UndoEvent> {
         let none = HashSet::new();
         u.note_conversion("гифки", "ubarb", t, &none);
-        for cur in ["ubar", "uba", "ub", "u", ""] {
-            assert!(u.observe(cur, t + 0.5, &none).is_none());
-        }
-        for cur in ["г", "ги", "гиф", "гифк"] {
-            assert!(u.observe(cur, t + 1.0, &none).is_none());
-            assert!(u.should_suppress(cur, t + 1.0));
-        }
-        u.observe("гифки", t + 1.5, &none)
+        u.note_manual_convert("ubarb", "гифки", t + 1.0, &none)
     }
 
     #[test]
     fn two_strikes_ask_once() {
         let mut u = learner();
-        let e1 = retype_undo(&mut u, 0.0).unwrap();
+        let e1 = flip_undo(&mut u, 0.0).unwrap();
         assert_eq!(e1, UndoEvent { original: "гифки".into(), ask: None });
         assert!(u.is_session_protected("Гифки"));
         assert_eq!(u.strike_count("гифки"), 1);
-        let e2 = retype_undo(&mut u, 20.0).unwrap();
+        let e2 = flip_undo(&mut u, 20.0).unwrap();
         assert_eq!(e2.ask.as_deref(), Some("гифки"));
         assert_eq!(u.strike_count("гифки"), 0); // the strikes were spent on the question
         // While the question is pending, undos do not count.
-        assert!(retype_undo(&mut u, 30.0).unwrap().ask.is_none());
+        assert!(flip_undo(&mut u, 30.0).unwrap().ask.is_none());
         assert_eq!(u.strike_count("гифки"), 0);
         let mut exc = Exceptions::default();
         assert!(u.confirm_learn("гифки", &mut exc));
@@ -310,6 +294,37 @@ mod tests {
         // A learned word is no longer a candidate.
         u.note_conversion("гифки", "ubarb", 40.0, &exc.ignored);
         assert!(u.note_manual_convert("ubarb", "гифки", 41.0, &exc.ignored).is_none());
+    }
+
+    #[test]
+    fn retyping_the_original_asks_at_once() {
+        let none = HashSet::new();
+        let mut u = learner();
+        let fix = |u: &mut UndoLearner, live: bool, t: f64| {
+            let (o, c) = if live { ("ghbd", "прив") } else { ("ghbdtn", "привет") };
+            u.note_layout_fix(o.into(), c.into(), live, t);
+        };
+        // Finishing our own output does not end the wait; clicks do not either.
+        fix(&mut u, true, 0.0);
+        assert!(u.finish_word("привет", 1.0, &none).is_none());
+        u.reset_context();
+        assert!(u.is_retyping("gh", 10.0) && u.is_retyping("ghbdt", 10.0) && !u.is_retyping("ghj", 10.0));
+        let ev = u.finish_word("ghbdtn", 20.0, &none).unwrap();
+        assert_eq!(ev, UndoEvent { original: "ghbdtn".into(), ask: Some("ghbdtn".into()) });
+        assert!(!u.is_retyping("ghbd", 20.0));
+        // Too late, another word first, or only the start of a finished word.
+        fix(&mut u, false, 0.0);
+        assert!(!u.is_retyping("ghbd", 31.0));
+        assert!(u.finish_word("ghbdtn", 31.0, &none).is_none());
+        fix(&mut u, false, 40.0);
+        assert!(u.finish_word("hello", 41.0, &none).is_none());
+        assert!(u.finish_word("ghbdtn", 42.0, &none).is_none());
+        fix(&mut u, false, 50.0);
+        assert!(u.finish_word("ghbdtns", 51.0, &none).is_none());
+        // Learning off: still an undo, without the question.
+        let mut off = UndoLearner::default();
+        fix(&mut off, false, 0.0);
+        assert_eq!(off.finish_word("ghbdtn", 1.0, &none), Some(UndoEvent { original: "ghbdtn".into(), ask: None }));
     }
 
     #[test]
@@ -331,9 +346,6 @@ mod tests {
         let none = HashSet::new();
         let mut u = learner();
         u.note_conversion("ghbd", "прив", 0.0, &none);
-        for cur in ["приве", "привет"] {
-            assert!(u.observe(cur, 0.5, &none).is_none());
-        }
         let ev = u.note_manual_convert("Привет", "Ghbdtn", 1.0, &none).unwrap();
         assert_eq!(ev.original, "ghbdtn");
         assert_eq!(u.strike_count("ghbdtn"), 1);
@@ -371,15 +383,5 @@ mod tests {
         u.write_to(&mut s);
         assert_eq!(s.undo_declined_words, vec!["z".to_string()]);
         assert!(!s.undo_strike_count.contains_key("old"));
-    }
-
-    #[test]
-    fn typing_on_accepts_conversion() {
-        let none = HashSet::new();
-        let mut u = learner();
-        u.note_conversion("ghbdtn", "привет", 0.0, &none);
-        assert!(u.observe("приветы", 0.5, &none).is_none());
-        assert!(u.observe("", 0.6, &none).is_none());
-        assert!(u.observe("ghbdtn", 0.7, &none).is_none()); // candidate was dropped
     }
 }
