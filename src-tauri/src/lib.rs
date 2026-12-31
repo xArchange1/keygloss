@@ -8,6 +8,7 @@ mod report;
 mod sound;
 mod state;
 mod tray;
+mod tray_icon;
 mod update;
 mod windows;
 

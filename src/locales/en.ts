@@ -177,6 +177,11 @@ const en = {
     themeLight: "Light",
     themeDark: "Dark",
     language: "Interface language",
+    trayLayout: "Show the current layout in the tray",
+    trayLayoutMac: "Show the current layout in the menu bar",
+    trayStyle: "Show as",
+    trayFlag: "Flag",
+    trayLetters: "Letters",
     login: "Launch at login",
   },
   upd: {
